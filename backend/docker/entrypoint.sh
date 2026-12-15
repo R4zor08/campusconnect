@@ -21,9 +21,10 @@ echo "railway-tls: starting mysql_ssl_proxy.php (verify peer_name=${CERT_CN})"
 php /var/www/html/docker/mysql_ssl_proxy.php 127.0.0.1 "${LOCAL_PORT}" "${PROXY_HOST}" "${PROXY_PORT}" "${CA_FILE}" "${CERT_CN}" &
 PROXY_PID=$!
 
+READY_FILE="/tmp/campusconnect_mysql_proxy_${LOCAL_PORT}.ready"
 i=0
 while [ "$i" -lt 40 ]; do
-  if php -r '$s=@fsockopen("127.0.0.1",(int)$argv[1],$e,$st,1); if($s){fclose($s); exit(0);} exit(1);' "${LOCAL_PORT}"; then
+  if [ -f "${READY_FILE}" ] && kill -0 "${PROXY_PID}" 2>/dev/null; then
     echo "railway-tls: proxy listening on 127.0.0.1:${LOCAL_PORT} (pid ${PROXY_PID})"
     break
   fi

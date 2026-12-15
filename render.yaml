@@ -28,7 +28,8 @@ services:
         value: info
       - key: DB_CONNECTION
         value: mysql
-      # Prefer cert CN. Entrypoint remaps *.rlwy.net proxy hostnames to this CN at boot.
+      # Cert CN used for TLS peer_name verify in docker/mysql_ssl_proxy.php.
+      # Entrypoint points Laravel at 127.0.0.1:3307; proxy terminates verified TLS to Railway.
       - key: DB_HOST
         value: MySQL_Server_9.7.4_Auto_Generated_Server_Certificate
       - key: RAILWAY_MYSQL_CERT_CN
