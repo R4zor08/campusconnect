@@ -81,6 +81,11 @@ function mysql_read_packet($sock): ?string
     while (strlen($hdr) < 4) {
         $chunk = fread($sock, 4 - strlen($hdr));
         if ($chunk === false || $chunk === '') {
+            $meta = stream_get_meta_data($sock);
+            if (! empty($meta['timed_out'])) {
+                return null;
+            }
+
             return null;
         }
         $hdr .= $chunk;
@@ -367,10 +372,13 @@ function local_handshake_until_auth($client, string $user, string $pass): int
         throw new RuntimeException('local greeting write failed');
     }
 
+    // Short timeout: TCP probes often connect then drop without MySQL auth.
+    stream_set_timeout($client, 5);
     $resp = mysql_read_packet($client);
     if ($resp === null) {
-        throw new RuntimeException('local handshake response missing');
+        throw new RuntimeException('local handshake probe/disconnect after greeting');
     }
+    stream_set_timeout($client, 60);
     $p = mysql_payload($resp);
     if (strlen($p) < 32) {
         throw new RuntimeException('local handshake too short');
@@ -459,6 +467,25 @@ function read_lenenc(string $data, int &$offset): int
     return 0;
 }
 
+/**
+ * Forward column-definition packets followed by classic EOF.
+ */
+function forward_column_defs($upstream, callable $send, int $count): bool
+{
+    for ($i = 0; $i < $count; $i++) {
+        $col = mysql_read_packet($upstream);
+        if ($col === null || ! $send($col)) {
+            return false;
+        }
+    }
+    $eof = mysql_read_packet($upstream);
+    if ($eof === null || ! $send($eof)) {
+        return false;
+    }
+
+    return true;
+}
+
 /** @return int|null last upstream packet sequence, or null on failure */
 function forward_response($upstream, $client, int $cmdType): ?int
 {
@@ -471,6 +498,11 @@ function forward_response($upstream, $client, int $cmdType): ?int
 
         return mysql_write($client, $out);
     };
+
+    // COM_STMT_CLOSE / COM_STMT_RESET — no server response.
+    if ($cmdType === 0x19 || $cmdType === 0x1A) {
+        return 0;
+    }
 
     $first = mysql_read_packet($upstream);
     if ($first === null) {
@@ -486,13 +518,33 @@ function forward_response($upstream, $client, int $cmdType): ?int
         return $send($first) ? $lastUpSeq : null;
     }
 
-    // OK for non-result commands (COM_PING, SET, etc.)
+    // COM_STMT_PREPARE OK (+ optional param/result column definitions).
+    if ($cmdType === 0x16 && $hdr === 0x00) {
+        if (strlen($payload) < 9) {
+            return $send($first) ? $lastUpSeq : null;
+        }
+        $numColumns = unpack('v', substr($payload, 5, 2))[1];
+        $numParams = unpack('v', substr($payload, 7, 2))[1];
+        if (! $send($first)) {
+            return null;
+        }
+        if ($numParams > 0 && ! forward_column_defs($upstream, $send, $numParams)) {
+            return null;
+        }
+        if ($numColumns > 0 && ! forward_column_defs($upstream, $send, $numColumns)) {
+            return null;
+        }
+
+        return $lastUpSeq;
+    }
+
+    // OK for non-result commands (COM_PING, SET, COM_STMT_EXECUTE without resultset, etc.)
     if ($hdr === 0x00) {
         return $send($first) ? $lastUpSeq : null;
     }
 
-    // COM_QUERY resultset: length-encoded column count
-    if ($cmdType === 0x03 || $cmdType === 0x10 || $cmdType === 0x04) {
+    // Text (COM_QUERY) or binary (COM_STMT_EXECUTE) resultset: length-encoded column count
+    if ($cmdType === 0x03 || $cmdType === 0x10 || $cmdType === 0x04 || $cmdType === 0x17) {
         $offset = 0;
         $colCount = read_lenenc($payload, $offset);
         if (! $send($first)) {
@@ -520,6 +572,7 @@ function forward_response($upstream, $client, int $cmdType): ?int
             }
             if ($h === 0xFE && strlen($p) < 9) {
                 $eofSeen++;
+                // After columns EOF + after rows EOF (binary rows use 0x00 headers, not OK).
                 if ($eofSeen >= 2) {
                     return $lastUpSeq;
                 }
@@ -555,7 +608,13 @@ function handle_client(
         command_relay($client, $upstream, $upSeq);
         fclose($upstream);
     } catch (Throwable $e) {
-        fwrite(STDERR, 'proxy: '.$e->getMessage()."\n");
+        $msg = $e->getMessage();
+        // Probes are expected; keep logs clear and non-alarming.
+        if (str_contains($msg, 'probe/disconnect')) {
+            fwrite(STDERR, "proxy: ignored non-MySQL probe on local port\n");
+        } else {
+            fwrite(STDERR, 'proxy: '.$msg."\n");
+        }
     }
     fclose($client);
 }

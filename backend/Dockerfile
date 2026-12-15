@@ -33,7 +33,7 @@ COPY . .
 
 RUN composer dump-autoload --optimize --no-dev \
     && php artisan package:discover --ansi || true \
-    && chmod +x docker/entrypoint.sh \
+    && chmod +x docker/entrypoint.sh docker/run_proxy.sh \
     && chown -R www-data:www-data storage bootstrap/cache \
     && mkdir -p /var/log/campusconnect
 
@@ -41,14 +41,17 @@ ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     MYSQL_ATTR_SSL_CA=/var/www/html/certs/railway-mysql-ca.pem \
-    MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true
+    MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true \
+    PHP_CLI_SERVER_WORKERS=4
 
-# Render injects PORT; default for local docker runs
-ENV PORT=8000
-EXPOSE 8000
+# Render injects PORT; default matches Render web services
+ENV PORT=10000
+EXPOSE 10000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/up" || exit 1
+# /up must be DB-independent and answer quickly after listen
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
+  CMD curl -fsS --max-time 3 "http://127.0.0.1:${PORT:-10000}/up" || exit 1
 
 ENTRYPOINT ["/var/www/html/docker/entrypoint.sh"]
-CMD ["sh", "-c", "php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan serve --host=0.0.0.0 --port=${PORT}"]
+# Main process: HTTP server (entrypoint exec's this after starting proxy supervisor)
+CMD ["sh", "-c", "exec php artisan serve --host=0.0.0.0 --port=${PORT:-10000} --no-reload"]

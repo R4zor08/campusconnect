@@ -27,6 +27,8 @@ services:
         value: stderr
       - key: LOG_LEVEL
         value: info
+      - key: PHP_CLI_SERVER_WORKERS
+        value: "4"
       - key: DB_CONNECTION
         value: mysql
       # Cert CN used for TLS peer_name verify in docker/mysql_ssl_proxy.php.
