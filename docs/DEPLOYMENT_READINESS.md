@@ -1,64 +1,98 @@
-# CampusConnect — Deployment Readiness (Phase 6 prep)
+# CampusConnect — Deployment Readiness
 
-**Status:** Not deployed. Framework security upgrade complete on `phase5/laravel-upgrade-security`.
+**Status:** Backend prepared for Render (not deployed). Railway MySQL `campusconnect_db` verified.
 
-## Target architecture (unchanged)
+## Target architecture
 
 | Layer | Platform | App root / artifact |
 |-------|----------|---------------------|
 | Frontend (Flutter Web) | Vercel | `frontend/` → `build/web` |
-| Backend (Laravel API) | Render | `backend/` |
-| Database | Railway MySQL | External `DB_*` |
+| Backend (Laravel API) | Render | `backend/` Docker (`render.yaml`) |
+| Database | Railway MySQL | `campusconnect_db` |
 | VCS | GitHub | `R4zor08/campusconnect` |
 | Mobile | Flutter Android | `frontend` release APK |
 
-## Backend (Render) checklist
+## Backend (Render) — exact settings
 
-- [ ] PHP **8.3+** runtime
-- [ ] Build: `composer install --no-dev --optimize-autoloader`
-- [ ] Start: `php artisan serve` or PHP-FPM / Octane equivalent per Render plan
-- [ ] `php artisan migrate --force` on release
-- [ ] Secrets: `APP_KEY`, `APP_URL`, `APP_DEBUG=false`, `DB_*`, `SANCTUM_STATELESS_DOMAINS`
-- [ ] CORS / Sanctum domains include the Vercel origin
+| Setting | Value |
+|---------|--------|
+| Service type | Web |
+| Runtime | Docker |
+| Root / context | `backend/` |
+| Dockerfile | `backend/Dockerfile` |
+| Blueprint | `render.yaml` (`autoDeploy: false`) |
+| Region (blueprint) | `singapore` (change if preferred) |
+| Plan | Free (upgrade as needed) |
+| Health check path | `/up` (also `/api/v1/health`) |
+| Auto-deploy | **Off** until approved |
 
-## Frontend (Vercel) checklist
+### Required environment variables (Render dashboard)
 
-- [ ] Install Flutter in build image / use community Flutter Vercel builder
-- [ ] `flutter build web --release --dart-define=BASE_URL=https://<render-host>/api/v1`
-- [ ] Publish directory: `build/web`
-- [ ] Confirm HTTPS API reachability and CORS
+| Key | Value / notes |
+|-----|----------------|
+| `APP_NAME` | `CampusConnect` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `APP_KEY` | `php artisan key:generate --show` (unique prod key; **secret**) |
+| `APP_URL` | `https://<your-service>.onrender.com` |
+| `LOG_CHANNEL` | `stderr` |
+| `LOG_LEVEL` | `info` |
+| `DB_CONNECTION` | `mysql` |
+| `DB_HOST` | MySQL server cert CN: `MySQL_Server_9.7.4_Auto_Generated_Server_Certificate` |
+| `DB_PORT` | `22639` |
+| `DB_DATABASE` | `campusconnect_db` |
+| `DB_USERNAME` | Railway MySQL user (**secret**) |
+| `DB_PASSWORD` | Railway MySQL password (**secret**) |
+| `RAILWAY_MYSQL_PROXY_HOST` | `interchange.proxy.rlwy.net` |
+| `RAILWAY_MYSQL_PROXY_PORT` | `22639` |
+| `MYSQL_ATTR_SSL_CA` | `/var/www/html/certs/railway-mysql-ca.pem` |
+| `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` | `true` |
+| `SESSION_DRIVER` | `database` |
+| `CACHE_STORE` | `database` |
+| `QUEUE_CONNECTION` | `database` |
+| `TRUSTED_PROXIES` | `*` |
+| `SANCTUM_STATEFUL_DOMAINS` | Vercel host(s), no scheme (optional for bearer-only clients) |
+| `CORS_ALLOWED_ORIGINS` | `https://<vercel-app>` (comma-separated) |
+
+TLS on Linux/Render: `docker/entrypoint.sh` resolves `RAILWAY_MYSQL_PROXY_HOST` at **each start** and maps `DB_HOST` (cert CN) in `/etc/hosts`. Certificate + hostname verification stay enabled; no fixed proxy IP.
+
+Schema is already migrated on Railway — do **not** re-run destructive DB ops. Optional no-op release command: `php artisan migrate --force`.
 
 ## Database (Railway) checklist
 
-- [x] Provision MySQL (public TCP proxy + database `campusconnect_db`; original `railway` DB retained)
-- [x] Credentials in gitignored `backend/.env.railway` (local `.env` unchanged)
-- [x] Verified TLS: MySQL auto-generated CA pinned; `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true`
-- [x] Server identity: `DB_HOST` = MySQL server cert CN; OS hosts maps CN → proxy IP
-- [x] Probe `php scripts/verify_railway_db.php` → `status=OK` / `tls_active=yes`
-- [x] `php artisan migrate --env=railway --force` — **12/12 Ran**
-- [ ] Copy `DB_*` + TLS settings into Render host secrets (never commit)
-- [ ] Never point PHPUnit at Railway
+- [x] Database `campusconnect_db` (original `railway` retained)
+- [x] 12 migrations / 17 tables / 7 FKs
+- [x] Verified TLS with pinned CA + cert CN identity
+- [x] Public CA copied to `backend/certs/railway-mysql-ca.pem` for containers
+- [ ] Paste secrets into Render only (never commit)
 
-## Phase 8 readiness (Railway DB)
+## Security posture
 
-| Gate | Status |
+| Item | Status |
 |------|--------|
-| Railway reachable over TLS with CA verification | **GO** |
-| Cloud DB name `campusconnect_db` (matches local name) | **GO** |
-| Schema migrations applied (12/12) on `campusconnect_db` | **GO** |
-| Original Railway `railway` database retained (not deleted) | **GO** |
-| Local MySQL preserved | **GO** |
-| Secrets not committed | **GO** |
-| Render API + Vercel web wired to Railway | **NO-GO** (next) |
-| Production `APP_DEBUG=false` / Sanctum domains on host | **NO-GO** (next) |
-| Host/dashboard: set `MYSQLDATABASE` / `DB_DATABASE=campusconnect_db` | **Required** |
+| Laravel `^13` / PHP `^8.3` | Supported |
+| `APP_DEBUG=false` in production env | Required on Render |
+| Sanctum API tokens | Configured (`auth:sanctum`) |
+| CORS | `config/cors.php` via `CORS_ALLOWED_ORIGINS` |
+| Trusted proxies | `TRUSTED_PROXIES` for Render TLS termination |
+| Composer audit | Run before each release |
+
+## Remaining blockers (do not deploy until cleared)
+
+1. Create Render web service from `render.yaml` / Docker and set all secrets above.
+2. Generate a **new** production `APP_KEY` (do not reuse local).
+3. Set `APP_URL`, `CORS_ALLOWED_ORIGINS`, and Sanctum domains to the real Vercel URL.
+4. Confirm Flutter Web `BASE_URL` points at `https://<render>/api/v1`.
+5. Smoke-test `/up` and `/api/v1/health` after first deploy (deploy not done in this phase).
+6. Keep PHPUnit on SQLite `:memory:` — never point CI at Railway.
 
 ## Go / no-go
 
 | Gate | Status |
 |------|--------|
-| Laravel supported + clean `composer audit` | **GO** (on Phase 5 branch) |
-| Automated tests green | **GO** |
-| Hosts provisioned | **NO-GO** (Phase 6) |
-| Production secrets + DEBUG off | **NO-GO** (Phase 6) |
-| Optional Android device E2E | Recommended before store release |
+| Dockerfile + `render.yaml` + health `/up` | **GO** (artifacts ready) |
+| Railway `campusconnect_db` + verified TLS model for Linux | **GO** |
+| Local DB / migrations preserved | **GO** |
+| Render service live + secrets applied | **NO-GO** |
+| Vercel frontend wired | **NO-GO** |
+| Production smoke test | **NO-GO** |

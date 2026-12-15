@@ -31,6 +31,8 @@ Desktop.ini
 .env.local
 auth.json
 *.pem
+# Public Railway MySQL CA only (no private keys)
+!backend/certs/railway-mysql-ca.pem
 *.p12
 *.jks
 *.keystore
