@@ -58,9 +58,15 @@ Route::get('/v1/health/ready', function () {
             $reason = 'network';
         }
 
+        $mysqlCode = null;
+        if (preg_match('/\[(\d{4})\]/', $msg, $m)) {
+            $mysqlCode = (int) $m[1];
+        }
+
         return response()->json([
             'success' => false,
             'database' => $reason,
+            'mysql_code' => $mysqlCode,
             'timestamp' => now()->toDateTimeString(),
         ], 503);
     }
