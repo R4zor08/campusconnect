@@ -42,17 +42,6 @@ else
   export MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false
   echo "railway-tls: Laravel -> 127.0.0.1:${LOCAL_PORT}; upstream TLS verified against CA+CN"
 
-  if [ -n "${DB_USERNAME:-}" ] && [ -n "${DB_PASSWORD:-}" ]; then
-    if php -d default_socket_timeout=15 -r '$p=@new PDO("mysql:host=127.0.0.1;port=".(getenv("DB_PORT")?:3307).";dbname=".getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD"), [PDO::ATTR_TIMEOUT=>15, PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); $p->query("select 1"); echo "ok";' \
-      >/dev/null 2>/tmp/campusconnect_proxy_smoke.err; then
-      echo "railway-tls: smoke PDO via proxy OK"
-    else
-      echo "railway-tls: ERROR smoke PDO via proxy failed" >&2
-      sed -e 's/password=[^ ;]*/password=***/gi' /tmp/campusconnect_proxy_smoke.err >&2 || true
-    fi
-  else
-    echo "railway-tls: WARN DB_USERNAME/DB_PASSWORD missing; skip smoke" >&2
-  fi
 fi
 
 exec "$@"
