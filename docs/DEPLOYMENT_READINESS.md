@@ -21,12 +21,12 @@ Phase 8: public health **PASS**; Render→Railway MySQL / Sanctum DB auth **FAIL
 | Runtime | Docker |
 | Root / context | `backend/` |
 | Dockerfile | `backend/Dockerfile` |
-| Blueprint | `render.yaml` (`autoDeploy: false`) |
+| Blueprint | `render.yaml` (`autoDeployTrigger: commit`) |
 | Region (blueprint) | `singapore` (change if preferred) |
 | Plan | Free (upgrade as needed) |
 | Health check path | `/up` (also `/api/v1/health`, `/api/v1/health/ready`) |
 | Live URL | `https://campusconnect-api-wjga.onrender.com` |
-| Auto-deploy | Keep off until DB readiness is green |
+| Auto-deploy | On commit to linked branch |
 
 ### Required environment variables (Render dashboard)
 

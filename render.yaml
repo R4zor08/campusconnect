@@ -1,4 +1,4 @@
-# CampusConnect — Render Blueprint (API only; do not auto-deploy until approved)
+# CampusConnect — Render Blueprint (API)
 # Docs: https://render.com/docs/blueprint-spec
 services:
   - type: web
@@ -10,7 +10,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /up
-    autoDeploy: false
+    autoDeployTrigger: commit
     envVars:
       - key: APP_NAME
         value: CampusConnect
@@ -21,15 +21,16 @@ services:
       - key: APP_KEY
         sync: false
       - key: APP_URL
-        sync: false
+        value: https://campusconnect-api-wjga.onrender.com
       - key: LOG_CHANNEL
         value: stderr
       - key: LOG_LEVEL
         value: info
       - key: DB_CONNECTION
         value: mysql
+      # Must be the MySQL auto-generated certificate CN (not the TCP proxy hostname).
       - key: DB_HOST
-        sync: false
+        value: MySQL_Server_9.7.4_Auto_Generated_Server_Certificate
       - key: DB_PORT
         value: "22639"
       - key: DB_DATABASE
