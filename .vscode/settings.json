@@ -1,0 +1,16 @@
+{
+  "java.import.gradle.enabled": false,
+  "java.import.maven.enabled": false,
+  "java.project.importOnFirstTimeStartup": "disabled",
+  "java.configuration.updateBuildConfiguration": "disabled",
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/.metadata/**",
+    "**/frontend/android/**",
+    "**/frontend/**/example/android/**",
+    "**/frontend/**/.plugin_symlinks/**",
+    "**/frontend/build/**",
+    "**/frontend/.dart_tool/**"
+  ]
+}

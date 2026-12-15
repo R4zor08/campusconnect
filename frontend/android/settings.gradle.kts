@@ -23,4 +23,5 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
 }
 
+rootProject.name = "campusconnect_mobile"
 include(":app")

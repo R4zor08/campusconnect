@@ -11,7 +11,9 @@ Desktop.ini
 .fleet/
 .idea/
 .nova/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .zed/
 *.swp
 *.swo
