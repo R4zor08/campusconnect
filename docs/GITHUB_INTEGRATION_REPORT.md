@@ -39,10 +39,10 @@
 |--------|---------|
 | `77993b5ef508283c2cc530669eb35c4f39f165bc` | refactor: separate Laravel backend and Flutter frontend folders |
 | `7363666927d7abcb200792fdeb57509220130360` | test: isolate PHPUnit on SQLite and add system validation report |
-| `4cee75c…` (README commit on merge tip; see git log) | refactor: organize CampusConnect structure and validate system functionality |
-| Post-merge docs commit | docs: add GitHub integration report (this file) |
+| `4cee75c7df5d1ef4bccb756b5d74fb9d5f5c62f1` | refactor: organize CampusConnect structure and validate system functionality |
+| `b51d9c55e07dea0c0527803c4220bf31696a4b9f` | docs: add GitHub integration report (this file) |
 
-Exact post-merge `main` HEAD hash is recorded in the verification section after push.
+Current main HEAD after docs commit: `b51d9c55e07dea0c0527803c4220bf31696a4b9f`.
 
 ### Branch relationship
 
