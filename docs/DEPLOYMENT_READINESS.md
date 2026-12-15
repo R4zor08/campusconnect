@@ -1,6 +1,7 @@
 # CampusConnect — Deployment Readiness
 
-**Status:** Backend prepared for Render (not deployed). Railway MySQL `campusconnect_db` verified.
+**Status:** Render service live at `https://campusconnect-api-wjga.onrender.com`.  
+Phase 8: public health **PASS**; Render→Railway MySQL / Sanctum DB auth **FAIL** (see `PHASE8_VERIFICATION_REPORT.md`).
 
 ## Target architecture
 
@@ -23,8 +24,9 @@
 | Blueprint | `render.yaml` (`autoDeploy: false`) |
 | Region (blueprint) | `singapore` (change if preferred) |
 | Plan | Free (upgrade as needed) |
-| Health check path | `/up` (also `/api/v1/health`) |
-| Auto-deploy | **Off** until approved |
+| Health check path | `/up` (also `/api/v1/health`, `/api/v1/health/ready`) |
+| Live URL | `https://campusconnect-api-wjga.onrender.com` |
+| Auto-deploy | Keep off until DB readiness is green |
 
 ### Required environment variables (Render dashboard)
 
@@ -77,22 +79,22 @@ Schema is already migrated on Railway — do **not** re-run destructive DB ops. 
 | Trusted proxies | `TRUSTED_PROXIES` for Render TLS termination |
 | Composer audit | Run before each release |
 
-## Remaining blockers (do not deploy until cleared)
+## Remaining blockers (Phase 8 → 9)
 
-1. Create Render web service from `render.yaml` / Docker and set all secrets above.
-2. Generate a **new** production `APP_KEY` (do not reuse local).
-3. Set `APP_URL`, `CORS_ALLOWED_ORIGINS`, and Sanctum domains to the real Vercel URL.
-4. Confirm Flutter Web `BASE_URL` points at `https://<render>/api/v1`.
-5. Smoke-test `/up` and `/api/v1/health` after first deploy (deploy not done in this phase).
+1. Fix Render env so MySQL TLS identity mapping works (`DB_HOST` = cert CN + `RAILWAY_MYSQL_PROXY_HOST`).
+2. Redeploy after env/image fixes; confirm logs show `railway-tls-hosts: OK`.
+3. Confirm `GET /api/v1/health/ready` → 200 and Sanctum register/login succeed.
+4. Set `CORS_ALLOWED_ORIGINS` / Sanctum domains to the real Vercel URL.
+5. Point Flutter Web `BASE_URL` at `https://campusconnect-api-wjga.onrender.com/api/v1`.
 6. Keep PHPUnit on SQLite `:memory:` — never point CI at Railway.
 
 ## Go / no-go
 
 | Gate | Status |
 |------|--------|
-| Dockerfile + `render.yaml` + health `/up` | **GO** (artifacts ready) |
-| Railway `campusconnect_db` + verified TLS model for Linux | **GO** |
-| Local DB / migrations preserved | **GO** |
-| Render service live + secrets applied | **NO-GO** |
+| Dockerfile + `render.yaml` + health `/up` | **GO** |
+| Railway `campusconnect_db` + local verified TLS | **GO** |
+| Render service publicly reachable | **GO** |
+| Render → Railway MySQL + Sanctum auth | **NO-GO** |
 | Vercel frontend wired | **NO-GO** |
-| Production smoke test | **NO-GO** |
+| Phase 9 start | **NO-GO** |

@@ -26,6 +26,28 @@ Route::get('/v1/health', function () {
     ], 200);
 });
 
+// Readiness: confirms app can open the configured DB (no secrets in response).
+Route::get('/v1/health/ready', function () {
+    try {
+        \Illuminate\Support\Facades\DB::connection()->getPdo();
+        \Illuminate\Support\Facades\DB::select('select 1 as ok');
+
+        return response()->json([
+            'success' => true,
+            'database' => 'ok',
+            'timestamp' => now()->toDateTimeString(),
+        ], 200);
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'database' => 'unavailable',
+            'timestamp' => now()->toDateTimeString(),
+        ], 503);
+    }
+});
+
 // Public routes (no token needed):
 Route::prefix('v1/auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
