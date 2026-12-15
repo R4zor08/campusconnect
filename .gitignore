@@ -78,6 +78,8 @@ backend/storage/app/public/*
 backend/database/e2e.sqlite
 backend/.env.e2e
 backend/.env.livebak
+backend/.env.railway
+backend/storage/app/railway_tls/
 
 # ----- Logs / caches / coverage -----
 *.log

@@ -30,10 +30,28 @@
 
 ## Database (Railway) checklist
 
-- [ ] Provision MySQL
-- [ ] Copy connection vars to Render (never commit)
-- [ ] Optional TLS CA path if required by Railway
-- [ ] Run migrations once; never point PHPUnit at Railway
+- [x] Provision MySQL (public TCP proxy + database `campusconnect_db`; original `railway` DB retained)
+- [x] Credentials in gitignored `backend/.env.railway` (local `.env` unchanged)
+- [x] Verified TLS: MySQL auto-generated CA pinned; `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true`
+- [x] Server identity: `DB_HOST` = MySQL server cert CN; OS hosts maps CN → proxy IP
+- [x] Probe `php scripts/verify_railway_db.php` → `status=OK` / `tls_active=yes`
+- [x] `php artisan migrate --env=railway --force` — **12/12 Ran**
+- [ ] Copy `DB_*` + TLS settings into Render host secrets (never commit)
+- [ ] Never point PHPUnit at Railway
+
+## Phase 8 readiness (Railway DB)
+
+| Gate | Status |
+|------|--------|
+| Railway reachable over TLS with CA verification | **GO** |
+| Cloud DB name `campusconnect_db` (matches local name) | **GO** |
+| Schema migrations applied (12/12) on `campusconnect_db` | **GO** |
+| Original Railway `railway` database retained (not deleted) | **GO** |
+| Local MySQL preserved | **GO** |
+| Secrets not committed | **GO** |
+| Render API + Vercel web wired to Railway | **NO-GO** (next) |
+| Production `APP_DEBUG=false` / Sanctum domains on host | **NO-GO** (next) |
+| Host/dashboard: set `MYSQLDATABASE` / `DB_DATABASE=campusconnect_db` | **Required** |
 
 ## Go / no-go
 
