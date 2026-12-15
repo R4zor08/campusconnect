@@ -39,10 +39,21 @@ Route::get('/v1/health/ready', function () {
         ], 200);
     } catch (\Throwable $e) {
         report($e);
+        $msg = $e->getMessage();
+        $reason = 'unavailable';
+        if (stripos($msg, 'getaddrinfo') !== false || stripos($msg, 'Name or service not known') !== false) {
+            $reason = 'dns';
+        } elseif (stripos($msg, 'Access denied') !== false) {
+            $reason = 'auth';
+        } elseif (stripos($msg, 'SSL') !== false || stripos($msg, 'TLS') !== false) {
+            $reason = 'tls';
+        } elseif (stripos($msg, 'Connection refused') !== false || stripos($msg, 'timed out') !== false || stripos($msg, '2002') !== false) {
+            $reason = 'network';
+        }
 
         return response()->json([
             'success' => false,
-            'database' => 'unavailable',
+            'database' => $reason,
             'timestamp' => now()->toDateTimeString(),
         ], 503);
     }

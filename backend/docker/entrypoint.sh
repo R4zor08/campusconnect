@@ -1,76 +1,54 @@
 #!/bin/sh
-# Start stunnel TLS client to Railway MySQL with CA + hostname verification.
-# Laravel then uses 127.0.0.1 (loopback). Railway TLS verification is NOT disabled.
+# Map MySQL cert CN -> live Railway proxy IP, then use PDO MYSQL_ATTR_SSL_* with verify.
+# (MySQL speaks cleartext then SSLRequest; generic TLS wrappers like stunnel cannot be used.)
 set -eu
 
 PROXY_HOST="${RAILWAY_MYSQL_PROXY_HOST:-interchange.proxy.rlwy.net}"
-PROXY_PORT="${RAILWAY_MYSQL_PROXY_PORT:-22639}"
 CERT_CN="${RAILWAY_MYSQL_CERT_CN:-MySQL_Server_9.7.4_Auto_Generated_Server_Certificate}"
-CA_FILE="${MYSQL_ATTR_SSL_CA:-/var/www/html/certs/railway-mysql-ca.pem}"
-LOCAL_PORT="${RAILWAY_MYSQL_LOCAL_PORT:-3307}"
+MARKER="campusconnect-railway-tls"
 
 mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 
-if [ ! -r "${CA_FILE}" ]; then
-  echo "railway-tls: ERROR CA file not readable: ${CA_FILE}" >&2
-  exec "$@"
-fi
+# Remap proxy hostname DB_HOST to cert CN before config:cache
+case "${DB_HOST:-}" in
+  *.rlwy.net|*.railway.app|*.proxy.rlwy.net|"")
+    export DB_HOST="${CERT_CN}"
+    echo "railway-tls: DB_HOST set to cert CN (${CERT_CN})"
+    ;;
+esac
 
-STUNNEL_BIN=""
-if command -v stunnel >/dev/null 2>&1; then
-  STUNNEL_BIN="$(command -v stunnel)"
-elif command -v stunnel4 >/dev/null 2>&1; then
-  STUNNEL_BIN="$(command -v stunnel4)"
-fi
-
-if [ -z "${STUNNEL_BIN}" ]; then
-  echo "railway-tls: ERROR stunnel not installed" >&2
-  exec "$@"
-fi
-
-CONF="/tmp/stunnel-railway-mysql.conf"
-cat > "${CONF}" <<EOF
-foreground = yes
-pid =
-debug = 4
-output = /dev/stderr
-syslog = no
-
-[railway-mysql]
-client = yes
-accept = 127.0.0.1:${LOCAL_PORT}
-connect = ${PROXY_HOST}:${PROXY_PORT}
-CAfile = ${CA_FILE}
-verifyChain = yes
-checkHost = ${CERT_CN}
-TIMEOUTconnect = 30
-TIMEOUTidle = 86400
-EOF
-
-echo "railway-tls: starting stunnel ${PROXY_HOST}:${PROXY_PORT} -> 127.0.0.1:${LOCAL_PORT} (verifyChain+checkHost=${CERT_CN})"
-"${STUNNEL_BIN}" "${CONF}" &
-STUNNEL_PID=$!
-
-i=0
-while [ "$i" -lt 40 ]; do
-  if php -r '$s=@fsockopen("127.0.0.1",(int)$argv[1],$e,$st,1); if($s){fclose($s); exit(0);} exit(1);' "${LOCAL_PORT}"; then
-    echo "railway-tls: stunnel listening on 127.0.0.1:${LOCAL_PORT} (pid ${STUNNEL_PID})"
-    break
+resolve_proxy_ip() {
+  host="$1"
+  ip=""
+  if command -v getent >/dev/null 2>&1; then
+    ip="$(getent ahostsv4 "${host}" 2>/dev/null | awk '{print $1; exit}')"
   fi
-  i=$((i + 1))
-  sleep 0.5
-done
+  if [ -z "${ip}" ] && command -v dig >/dev/null 2>&1; then
+    ip="$(dig +short "${host}" A 2>/dev/null | awk 'NR==1 {print; exit}')"
+  fi
+  if [ -z "${ip}" ]; then
+    ip="$(php -r 'echo (($i=@gethostbyname($argv[1])) && $i !== $argv[1]) ? $i : "";' "${host}" 2>/dev/null || true)"
+  fi
+  printf '%s' "${ip}"
+}
 
-if ! kill -0 "${STUNNEL_PID}" 2>/dev/null; then
-  echo "railway-tls: ERROR stunnel exited early" >&2
+IP="$(resolve_proxy_ip "${PROXY_HOST}")"
+if [ -n "${IP}" ] && [ -n "${DB_HOST}" ] && [ -w /etc/hosts ]; then
+  TMP="$(mktemp)"
+  grep -v "${MARKER}" /etc/hosts > "${TMP}" || true
+  printf '%s %s # %s\n' "${IP}" "${DB_HOST}" "${MARKER}" >> "${TMP}"
+  cat "${TMP}" > /etc/hosts
+  rm -f "${TMP}"
+  RESOLVED="$(getent hosts "${DB_HOST}" 2>/dev/null | awk '{print $1; exit}' || true)"
+  echo "railway-tls: hosts map ${DB_HOST} -> ${IP} (resolve=${RESOLVED:-none})"
 else
-  export DB_HOST=127.0.0.1
-  export DB_PORT="${LOCAL_PORT}"
-  export DB_DATABASE="${DB_DATABASE:-campusconnect_db}"
-  unset MYSQL_ATTR_SSL_CA || true
-  export MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false
-  echo "railway-tls: Laravel DB_HOST=127.0.0.1 DB_PORT=${LOCAL_PORT} (TLS verified by stunnel)"
+  echo "railway-tls: ERROR cannot write hosts mapping (ip=${IP:-none} writable=$([ -w /etc/hosts ] && echo yes || echo no))" >&2
 fi
+
+export MYSQL_ATTR_SSL_CA="${MYSQL_ATTR_SSL_CA:-/var/www/html/certs/railway-mysql-ca.pem}"
+export MYSQL_ATTR_SSL_VERIFY_SERVER_CERT="${MYSQL_ATTR_SSL_VERIFY_SERVER_CERT:-true}"
+export DB_DATABASE="${DB_DATABASE:-campusconnect_db}"
+export DB_PORT="${DB_PORT:-22639}"
 
 exec "$@"
