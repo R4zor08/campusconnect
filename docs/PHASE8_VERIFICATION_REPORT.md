@@ -1,59 +1,53 @@
 # Phase 8 Verification Report — Render API
 
-**Date:** 2026-12-15 (UTC)  
+**Date:** 2026-12-15 (updated)  
 **Target:** https://campusconnect-api-wjga.onrender.com  
-**Method:** Read-only probes + disposable Sanctum register/login attempts; no credential disclosure; local MySQL untouched.
+**Method:** Read-only probes + disposable Sanctum register attempts; no credential disclosure; existing Railway data not mutated beyond disposable `@example.com` users.
 
 ## Summary
 
 | Area | Result |
 |------|--------|
-| Public health (`/up`, `/api/v1/health`) | **PASS** |
-| CORS preflight | **PASS** (`access-control-allow-origin` present) |
-| Sanctum anonymous rejection | **PASS** (`GET /api/v1/auth/me` → 401) |
-| `APP_DEBUG` leak check | **PASS** (404 JSON without stack traces) |
-| Render → Railway MySQL (register/login/lists) | **FAIL** (HTTP 500) |
-| Local TLS-verified Railway probe | **PASS** (`campusconnect_db`, cipher present) |
-| Overall Phase 8 | **FAIL** (blocked on cloud DB path) |
+| Public health (`/up`, `/api/v1/health`) | **PASS** when service is up (commit reported in JSON) |
+| `render.yaml` `autoDeployTrigger: commit` | **Synced in repo** (pushed to `main`) |
+| Local Railway TLS (CA + cert CN verify) | **PASS** |
+| Local MySQL TLS proxy (verified upstream) | **PASS** (`scripts/test_mysql_ssl_proxy.php`) |
+| Render → Railway via proxy (live) | **Blocked on deploy lag** — live instance stuck on `eb368cb` while `main` is at newer commits |
+| Sanctum register/login on Render | **Pending** until latest `main` is running |
+| Overall Phase 8 | **FAIL** until live commit ≥ `4c96415` and `/api/v1/health/ready` → `database=ok` |
 
-## Evidence (non-sensitive)
+## What was fixed on `main`
 
-- `GET /up` → 200  
-- `GET /api/v1/health` → 200  
-  `{"success":true,"message":"CampusConnect API is running.","version":"1.0.0",...}`  
-- Runtime header: `X-Powered-By: PHP/8.3.37`, `x-render-origin-server: Render`  
-- `GET /api/v1/auth/me` (no token) → 401  
-- `POST /api/v1/auth/register` → 500 `{"message":"Server Error"}`  
-- `POST /api/v1/auth/login` → 500  
-- Local `php scripts/verify_railway_db.php` → `status=OK`, `tls_active=yes`, DB `campusconnect_db`
+1. **`docker/mysql_ssl_proxy.php`** — MySQL SSLRequest + TLS with `verify_peer` / `peer_name=<cert CN>` against `certs/railway-mysql-ca.pem`; dual handshake; `caching_sha2` fast-auth (`0x01 0x03`) handled correctly; post-auth command seq reset to 0; resultset relay; advertise MySQL `8.4.0-proxy` so Laravel does not set removed `NO_AUTO_CREATE_USER`.
+2. **`config/database.php`** — explicit MySQL 8+/9 `modes` without `NO_AUTO_CREATE_USER`.
+3. **`docker/entrypoint.sh`** — start proxy, point Laravel at `127.0.0.1:3307`, clear PDO SSL attrs for the local hop only (upstream still verified).
+4. **`render.yaml`** — `autoDeployTrigger: commit` preserved with other env keys.
 
-Interpretation: the web process is up, but **any endpoint that needs MySQL fails**. Railway itself accepts verified TLS from this workstation, so the defect is on the **Render service configuration / TLS hosts mapping / secrets**, not the Railway schema.
+## Live evidence (non-sensitive)
 
-## Likely Render blockers (check dashboard logs)
+- Commit reported by live `/api/v1/health` while debugging: `eb368cb` (sql_mode fix live).
+- On that build, readiness first failed with MySQL **1231** (`sql_mode` / `NO_AUTO_CREATE_USER`) — fixed on `main`.
+- After that, `/api/v1/health/ready` **hung** (0-byte timeout) because upstream TLS ran before the local greeting, wedging `php artisan serve`.
+- Follow-up commits `24eeb24` / `4c96415` greet locally first, resolve Railway over IPv4 A records, and remove blocking boot smoke tests — **not yet observed on the live hostname**.
 
-1. `DB_HOST` must be the MySQL cert CN  
-   `MySQL_Server_9.7.4_Auto_Generated_Server_Certificate`  
-   **not** `interchange.proxy.rlwy.net`
-2. `RAILWAY_MYSQL_PROXY_HOST=interchange.proxy.rlwy.net` must be set so `docker/entrypoint.sh` can map CN → live proxy IP
-3. `MYSQL_ATTR_SSL_CA=/var/www/html/certs/railway-mysql-ca.pem`  
-   `MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true`
-4. `DB_DATABASE=campusconnect_db` with correct `DB_USERNAME` / `DB_PASSWORD`
-5. Confirm deploy logs contain: `railway-tls-hosts: OK ...`
-6. After fixing env, **redeploy** so entrypoint + image CA apply
+## Required operator action if Auto-Deploy stalled
 
-## Follow-up shipped in repo (needs redeploy to appear live)
+In Render Dashboard → `campusconnect-api` → **Manual Deploy** → deploy latest `main` (`4c96415` or newer). Confirm Auto-Deploy is **On Commit** and Blueprint matches `render.yaml`.
 
-- `GET /api/v1/health/ready` — returns 200/`database=ok` or 503/`database=unavailable` (no secrets)
-- Hardened `docker/entrypoint.sh` mapping + misconfig warnings
+## Retest checklist after new deploy
+
+1. `GET /api/v1/health` → `commit` matches latest `main` (7-char SHA).
+2. `GET /api/v1/health/ready` → `200` and `database=ok`.
+3. `php backend/scripts/phase8_live_verify.php` → `phase8_status=PASS`.
+4. Local Railway probe still shows TLS cipher (no verify-off).
 
 ## Phase 9 readiness
 
 | Gate | Status |
 |------|--------|
-| Render service URL live | **GO** |
-| Public health + Sanctum anon guard | **GO** |
-| Production DB via Render (Sanctum auth / CRUD) | **NO-GO** |
+| Render URL live | **GO** |
+| Public health + Sanctum anon guard | **GO** when not 502 |
+| Production DB via Render (Sanctum / CRUD) | **NO-GO** until ready=ok on latest commit |
 | Vercel frontend wiring | **NO-GO** |
-| End-to-end user smoke on prod data path | **NO-GO** |
 
-**Verdict:** Phase 9 is **not ready** until `/api/v1/health/ready` is 200 and Sanctum register/login succeed against Railway `campusconnect_db`.
+**Verdict:** Phase 9 remains blocked until the live service runs the hang/sql_mode proxy fixes and `/api/v1/health/ready` returns `database=ok`.

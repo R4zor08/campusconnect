@@ -10,6 +10,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /up
+    # Keep in sync with dashboard Auto-Deploy = On Commit
     autoDeployTrigger: commit
     envVars:
       - key: APP_NAME
