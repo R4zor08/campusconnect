@@ -13,7 +13,7 @@ RUN apt-get update \
         libicu-dev \
         ca-certificates \
     && docker-php-ext-configure intl \
-    && docker-php-ext-install -j$(nproc) pdo_mysql zip bcmath intl opcache \
+    && docker-php-ext-install -j$(nproc) pdo_mysql zip bcmath intl opcache pcntl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
