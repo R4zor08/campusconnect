@@ -30,6 +30,7 @@ campusconnect/
 │   ├── android/ ios/ …       # Platform runners
 │   ├── pubspec.yaml
 │   └── pubspec.lock
+├── docs/                     # Validation & project documentation
 ├── .gitignore
 └── README.md
 ```

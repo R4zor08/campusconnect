@@ -21,13 +21,25 @@ class ScheduleController extends Controller
             $query->forDay(ucfirst(strtolower($request->query('day'))));
         }
 
+        // Portable day ordering (MySQL FIELD() is not available on SQLite test DB / some hosts).
+        $dayOrder = [
+            'Monday' => 1,
+            'Tuesday' => 2,
+            'Wednesday' => 3,
+            'Thursday' => 4,
+            'Friday' => 5,
+            'Saturday' => 6,
+            'Sunday' => 7,
+        ];
+
         $schedules = $query
-            ->orderByRaw("FIELD(day,'Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')")
             ->orderBy('time_start')
-            ->get();
+            ->get()
+            ->sortBy(fn ($s) => ($dayOrder[$s->day] ?? 99) * 100000 + (int) str_replace(':', '', substr((string) $s->time_start, 0, 5)))
+            ->values();
 
         $grouped = $schedules->groupBy('day');
-        $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $days = array_keys($dayOrder);
         $weekly = collect($days)->map(fn ($d) => [
             'day' => $d,
             'classes' => $grouped->get($d, collect())->values(),

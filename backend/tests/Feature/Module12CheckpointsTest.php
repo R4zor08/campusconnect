@@ -9,12 +9,10 @@ use App\Models\EventRsvp;
 use App\Models\Notification;
 use App\Models\Schedule;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class Module12CheckpointsTest extends TestCase
 {
-    use DatabaseTransactions;
 
     private User $student;
     private User $faculty;
@@ -61,6 +59,47 @@ class Module12CheckpointsTest extends TestCase
         $this->studentToken = $this->student->createToken('test-student')->plainTextToken;
         $this->facultyToken = $this->faculty->createToken('test-faculty')->plainTextToken;
         $this->adminToken = $this->admin->createToken('test-admin')->plainTextToken;
+
+        // Isolated sqlite tests start empty — seed minimum fixtures (do not rely on live MySQL data).
+        Announcement::create([
+            'user_id' => $this->admin->id,
+            'title' => 'Welcome Week Orientation',
+            'body' => 'Join us for the campus orientation program.',
+            'category' => 'Academic',
+            'priority' => 'high',
+            'is_pinned' => true,
+        ]);
+
+        Event::create([
+            'user_id' => $this->faculty->id,
+            'title' => 'Career Fair 2025',
+            'description' => 'Meet recruiters from top companies.',
+            'location' => 'Main Gymnasium',
+            'date' => now()->addDays(14)->toDateString(),
+            'time_start' => '09:00:00',
+            'time_end' => '16:00:00',
+            'category' => 'Career',
+            'status' => 'upcoming',
+            'capacity' => 100,
+            'is_free' => true,
+            'registration_deadline' => now()->addDays(10)->toDateString(),
+        ]);
+
+        foreach (['Monday', 'Wednesday', 'Friday'] as $i => $day) {
+            Schedule::create([
+                'user_id' => $this->student->id,
+                'subject_code' => 'CS10' . ($i + 1),
+                'subject_name' => 'Course ' . ($i + 1),
+                'units' => 3,
+                'day' => $day,
+                'time_start' => sprintf('%02d:00:00', 8 + $i),
+                'time_end' => sprintf('%02d:00:00', 9 + $i),
+                'room' => 'A' . (100 + $i),
+                'instructor' => 'Prof. Santos',
+                'school_year' => '2025-2026',
+                'semester' => '1st',
+            ]);
+        }
     }
 
     // ── PART A — Announcement Controller — All 9 Tests & Checkpoint A ──

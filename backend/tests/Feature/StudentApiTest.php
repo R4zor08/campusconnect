@@ -4,12 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Student;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class StudentApiTest extends TestCase
 {
-    use DatabaseTransactions;
 
     private string $token;
 

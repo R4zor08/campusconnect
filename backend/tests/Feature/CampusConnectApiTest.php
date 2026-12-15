@@ -9,12 +9,10 @@ use App\Models\EventRsvp;
 use App\Models\Notification;
 use App\Models\Schedule;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class CampusConnectApiTest extends TestCase
 {
-    use DatabaseTransactions;
 
     private User $student;
     private User $faculty;

@@ -5,14 +5,12 @@ namespace Tests\Feature;
 use App\Models\Announcement;
 use App\Models\Event;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
 class AuthApiTest extends TestCase
 {
-    use DatabaseTransactions;
 
     private User $admin;
     private User $faculty;
