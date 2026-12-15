@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../features/students/domain/entities/student.dart';
+import '../features/students/presentation/screens/student_detail_screen.dart';
+import '../features/students/presentation/screens/student_form_screen.dart';
+import '../features/students/presentation/screens/student_list_screen.dart';
+import '../screens/home_screen.dart';
+import '../screens/login_screen.dart';
+import '../screens/profile_screen.dart';
+import '../screens/register_screen.dart';
+import '../screens/splash_screen.dart';
+import 'navigation.dart';
+
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    navigatorKey: navigatorKey,
+    initialLocation: '/splash', // Always start on SplashScreen (Module 14)
+    routes: [
+      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
+      GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
+      GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+
+      // ── Students CRUD (Module 15) ──
+      GoRoute(
+        path: '/students',
+        builder: (_, __) => const StudentListScreen(),
+        routes: [
+          GoRoute(
+            path: 'create',
+            builder: (_, __) => const StudentFormScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            builder: (ctx, state) =>
+                StudentDetailScreen(studentId: _idFrom(state)),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (ctx, state) {
+                  final extra = state.extra;
+                  if (extra is Student) return StudentFormScreen(student: extra);
+                  return StudentEditLoader(studentId: _idFrom(state));
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+    errorBuilder: (_, state) => Scaffold(
+      appBar: AppBar(),
+      body: Center(child: Text('Page not found: ${state.uri}')),
+    ),
+  );
+});
+
+int _idFrom(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '') ?? -1;

@@ -1,0 +1,126 @@
+# =========================
+# CampusConnect monorepo
+# Laravel API (root) + Flutter app (campusconnect_mobile/)
+# =========================
+
+# ----- OS / Editor -----
+.DS_Store
+Thumbs.db
+Desktop.ini
+.fleet/
+.idea/
+.nova/
+.vscode/
+.zed/
+*.swp
+*.swo
+*~
+
+# ----- Environment & secrets -----
+.env
+.env.*
+!.env.example
+.env.backup
+.env.production
+.env.local
+auth.json
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+credentials.json
+secrets/
+*_secret*
+*_secrets*
+
+# ----- Local Git history backup (not part of the new repo) -----
+_git_history_backup/
+
+# ----- Scratch / local-only scripts -----
+/scratch/
+
+# ----- Dependencies -----
+/vendor/
+/node_modules/
+/campusconnect_mobile/.dart_tool/
+/campusconnect_mobile/.pub-cache/
+/campusconnect_mobile/.pub/
+/campusconnect_mobile/.packages
+
+# ----- Laravel caches / build -----
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+/public/build/
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/app/private/*
+!/storage/app/private/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+
+# ----- Database dumps & local DBs -----
+*.sqlite
+*.sqlite3
+*.sql
+*.sql.gz
+*.dump
+*.bak
+!/database/migrations/**
+!/vendor/laravel/sail/database/**
+
+# ----- Logs / caches / coverage -----
+*.log
+npm-debug.log*
+yarn-error.log*
+.phpunit.result.cache
+.phpunit.cache/
+.phpactor.json
+/coverage/
+Homestead.json
+Homestead.yaml
+
+# ----- Flutter / Dart build artifacts -----
+/campusconnect_mobile/build/
+/campusconnect_mobile/**/doc/api/
+/campusconnect_mobile/**/ios/Flutter/.last_build_id
+/campusconnect_mobile/.flutter-plugins
+/campusconnect_mobile/.flutter-plugins-dependencies
+/campusconnect_mobile/coverage/
+/campusconnect_mobile/.widget_preview/
+/campusconnect_mobile/app.*.symbols
+/campusconnect_mobile/app.*.map.json
+
+# Android / iOS / desktop ephemeral
+/campusconnect_mobile/android/.gradle/
+/campusconnect_mobile/android/local.properties
+/campusconnect_mobile/android/app/debug/
+/campusconnect_mobile/android/app/profile/
+/campusconnect_mobile/android/app/release/
+/campusconnect_mobile/android/**/GeneratedPluginRegistrant.java
+/campusconnect_mobile/ios/Flutter/ephemeral/
+/campusconnect_mobile/ios/Pods/
+/campusconnect_mobile/ios/.symlinks/
+/campusconnect_mobile/ios/Flutter/Flutter.podspec
+/campusconnect_mobile/macos/Flutter/ephemeral/
+/campusconnect_mobile/linux/flutter/ephemeral/
+/campusconnect_mobile/windows/flutter/ephemeral/
+
+# ----- Archives / backups -----
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar

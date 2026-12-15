@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CampusConnect — Module 13 Flutter App Interactive Live Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1976d2;
+      --primary-dark: #115293;
+      --primary-light: #e3f2fd;
+      --surface: #ffffff;
+      --background: #f4f6fa;
+      --text: #212121;
+      --text-secondary: #757575;
+      --danger: #d32f2f;
+      --danger-light: #ffebee;
+      --border: #e0e0e0;
+      --radius: 12px;
+      --shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; }
+    body {
+      background: linear-gradient(135deg, #0d1b2a, #1b263b, #415a77);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+      color: #fff;
+    }
+    header.header {
+      text-align: center;
+      margin-bottom: 20px;
+      max-width: 800px;
+    }
+    header.header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+      color: #e0e1dd;
+    }
+    header.header p {
+      font-size: 14px;
+      color: #a9bcd0;
+    }
+    .badge-pill {
+      display: inline-block;
+      background: #00b4d8;
+      color: #03045e;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-top: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .workspace-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      justify-content: center;
+      align-items: flex-start;
+      width: 100%;
+      max-width: 1200px;
+    }
+    /* Phone frame */
+    .phone-mockup {
+      width: 380px;
+      height: 740px;
+      background: #000;
+      border-radius: 44px;
+      padding: 12px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6), inset 0 0 4px rgba(255,255,255,0.2);
+      border: 3px solid #3a4756;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background: var(--background);
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      color: var(--text);
+    }
+    /* Status bar */
+    .status-bar {
+      height: 28px;
+      background: var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 16px;
+      font-size: 11px;
+      color: #fff;
+      font-weight: 500;
+    }
+    /* AppBar */
+    .app-bar {
+      height: 54px;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+      z-index: 10;
+    }
+    .app-bar h2 {
+      font-size: 18px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .app-bar-actions {
+      display: flex;
+      gap: 12px;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      outline: none;
+    }
+    /* Screen content */
+    .screen-content {
+      flex: 1;
+      overflow-y: auto;
+      background: #f8fafc;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Bottom Navigation */
+    .bottom-nav {
+      height: 60px;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 10;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      position: relative;
+      padding: 6px 12px;
+      border: none;
+      background: none;
+      transition: color 0.2s;
+    }
+    .nav-item.active {
+      color: var(--primary);
+    }
+    .nav-item svg {
+      width: 22px;
+      height: 22px;
+      fill: currentColor;
+    }
+    .nav-badge {
+      position: absolute;
+      top: 2px;
+      right: 14px;
+      background: #d32f2f;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      height: 16px;
+      min-width: 16px;
+      border-radius: 8px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .nav-badge.visible {
+      display: flex;
+    }
+    /* Cards */
+    .card {
+      background: #fff;
+      margin: 8px 12px;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 1px solid #edf2f7;
+      display: flex;
+      gap: 12px;
+    }
+    .card.pinned {
+      border-left: 4px solid var(--primary);
+      box-shadow: 0 3px 6px rgba(25, 118, 210, 0.15);
+    }
+    .avatar-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .avatar-blue { background: #e3f2fd; color: #1976d2; }
+    .avatar-red { background: #ffebee; color: #d32f2f; }
+    .card-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+    .card-text {
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .chip {
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .chip-pinned {
+      background: #1976d2;
+      color: #fff;
+    }
+    .card-date {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    /* Event cards */
+    .event-card {
+      background: #fff;
+      margin: 8px 12px;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 1px solid #edf2f7;
+    }
+    .event-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .event-meta-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .event-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .rsvp-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s;
+    }
+    .rsvp-btn:hover { background: var(--primary-dark); }
+    .rsvp-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .chip-full {
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+    /* Schedule tab bar */
+    .schedule-tabs {
+      background: var(--primary);
+      display: none;
+      overflow-x: auto;
+      -ms-overflow-style: none;
+    }
+    .schedule-tabs.visible {
+      display: flex;
+    }
+    .schedule-tabs::-webkit-scrollbar { display: none; }
+    .day-tab {
+      color: rgba(255,255,255,0.7);
+      background: none;
+      border: none;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      position: relative;
+    }
+    .day-tab.active {
+      color: #fff;
+      border-bottom: 3px solid #fff;
+    }
+    .summary-banner {
+      background: #e3f2fd;
+      color: #0c4a6e;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 1px solid #bae6fd;
+    }
+    /* Notifications */
+    .notif-tile {
+      display: flex;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      align-items: flex-start;
+      transition: background 0.2s;
+    }
+    .notif-tile.unread {
+      background: #e3f2fd;
+    }
+    .notif-tile:hover {
+      background: #f1f5f9;
+    }
+    .notif-dot {
+      width: 8px;
+      height: 8px;
+      background: #1976d2;
+      border-radius: 50%;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+    /* Snackbars */
+    .snackbar {
+      position: absolute;
+      bottom: 70px;
+      left: 16px;
+      right: 16px;
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 100;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      animation: fadeIn 0.3s;
+    }
+    .snackbar.visible {
+      display: flex;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Control Panel */
+    .control-panel {
+      width: 480px;
+      background: rgba(255, 255, 255, 0.05);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      padding: 24px;
+      color: #fff;
+    }
+    .control-panel h3 {
+      font-size: 18px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #38bdf8;
+    }
+    .control-panel-desc {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+    .test-section-title {
+      margin-top: 20px;
+    }
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: #64748b;
+      padding: 24px 12px;
+    }
+    .empty-state-classes {
+      margin: 40px auto;
+      text-align: center;
+      color: #64748b;
+    }
+    .title-15 {
+      font-size: 15px;
+    }
+    .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rsvp-counter {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .schedule-classes-container {
+      flex: 1;
+      overflow-y: auto;
+      padding-top: 4px;
+    }
+    .notif-bell {
+      font-size: 20px;
+    }
+    .notif-bell.read {
+      color: #94a3b8;
+    }
+    .notif-bell.unread {
+      color: #1976d2;
+    }
+    .notif-content {
+      flex: 1;
+    }
+    .notif-title {
+      font-size: 13px;
+      color: #1e293b;
+    }
+    .notif-title.read {
+      font-weight: 400;
+    }
+    .notif-title.unread {
+      font-weight: 700;
+    }
+    .notif-msg {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .error-container {
+      margin: auto;
+      text-align: center;
+      padding: 24px;
+    }
+    .error-icon {
+      font-size: 42px;
+      margin-bottom: 8px;
+    }
+    .error-msg {
+      font-size: 13px;
+      color: #b91c1c;
+      margin-bottom: 14px;
+      font-weight: 500;
+    }
+    .btn-center {
+      margin: 0 auto;
+    }
+    .session-ended-box {
+      margin: auto;
+      text-align: center;
+      padding: 24px;
+    }
+    .session-icon {
+      font-size: 42px;
+      margin-bottom: 8px;
+    }
+    .session-title {
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+    .session-desc {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 14px;
+    }
+    .role-buttons {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 10px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .role-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+    .status-box {
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      font-family: monospace;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .test-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .action-btn {
+      padding: 10px 14px;
+      background: #334155;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.2s;
+    }
+    .action-btn:hover { background: #475569; color: #fff; }
+    .spinner {
+      border: 3px solid rgba(0,0,0,0.1);
+      border-top: 3px solid var(--primary);
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 0.8s linear infinite;
+      margin: 40px auto;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>CampusConnect Mobile — Module 13 Live Runtime</h1>
+    <p>Connected live to Laravel 11 REST API via Dio HTTP Client architecture</p>
+    <div class="badge-pill">Dio 5.x &bull; SharedPreferences &bull; Stateful Architecture &bull; MySQL Database</div>
+  </header>
+
+  <div class="workspace-container">
+    <!-- Phone Mockup -->
+    <div class="phone-mockup">
+      <div class="phone-screen">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span id="clock-display">9:41</span>
+          <span>5G &bull; 100%</span>
+        </div>
+
+        <!-- AppBar -->
+        <div class="app-bar">
+          <h2 id="app-bar-title">Announcements</h2>
+          <div class="app-bar-actions">
+            <button class="icon-btn" onclick="refreshCurrentScreen()" title="Pull to refresh">🔄</button>
+            <button class="icon-btn" onclick="logout()" title="Logout">&#x2715;</button>
+          </div>
+        </div>
+
+        <!-- Schedule Tabs (visible only on Schedule screen) -->
+        <div id="schedule-tabs" class="schedule-tabs"></div>
+
+        <!-- Main Screen Body -->
+        <div id="screen-body" class="screen-content">
+          <div class="spinner"></div>
+        </div>
+
+        <!-- Bottom Navigation Bar -->
+        <nav class="bottom-nav">
+          <button class="nav-item active" onclick="switchTab(0)">
+            <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z"/></svg>
+            <span>Announce</span>
+          </button>
+          <button class="nav-item" onclick="switchTab(1)">
+            <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zm-7 5h5v5h-5z"/></svg>
+            <span>Events</span>
+          </button>
+          <button class="nav-item" onclick="switchTab(2)">
+            <svg viewBox="0 0 24 24"><path d="M9 11H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm2-7h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
+            <span>Schedule</span>
+          </button>
+          <button class="nav-item" onclick="switchTab(3)">
+            <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+            <span>Alerts</span>
+            <span id="nav-badge" class="nav-badge">0</span>
+          </button>
+        </nav>
+
+        <!-- Snackbar Container -->
+        <div id="snackbar" class="snackbar">
+          <span id="snackbar-text"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspector & Verification Control Panel -->
+    <div class="control-panel">
+      <h3>⚡ Auth & Simulation Control Panel</h3>
+      <p class="control-panel-desc">
+        Switch authenticated accounts to test role-based data and automated Bearer token injection via AuthInterceptor:
+      </p>
+
+      <div class="role-buttons">
+        <button class="role-btn active" id="btn-student" onclick="loginRole('student')">👨‍🎓 Student</button>
+        <button class="role-btn" id="btn-faculty" onclick="loginRole('faculty')">👩‍🏫 Faculty</button>
+        <button class="role-btn" id="btn-admin" onclick="loginRole('admin')">🛡️ Admin</button>
+      </div>
+
+      <div class="status-box" id="auth-status">
+        Authenticating as Student...
+      </div>
+
+      <h3 class="test-section-title">🧪 Module 13 Checkpoint Actions</h3>
+      <div class="test-actions">
+        <button class="action-btn" onclick="triggerRsvpTest()">
+          <span>1. Test RSVP Mutation & Optimistic Count</span>
+          <span>&rarr;</span>
+        </button>
+        <button class="action-btn" onclick="triggerMarkReadTest()">
+          <span>2. Test Mark Notification Read & Badge Decrement</span>
+          <span>&rarr;</span>
+        </button>
+        <button class="action-btn" onclick="testSimulateOffline()">
+          <span id="offline-btn-label">3. Simulate Network Outage (Error + Retry State)</span>
+          <span>&rarr;</span>
+        </button>
+        <button class="action-btn" onclick="triggerScheduleTabTest()">
+          <span>4. Test Schedule Today Auto-Selection</span>
+          <span>&rarr;</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State management mirroring Flutter app
+    let currentTabIndex = 0;
+    let currentToken = null;
+    let currentUser = null;
+    let unreadCount = 0;
+    let simulatedOffline = false;
+    let selectedScheduleDay = null;
+
+    const API_BASE = '/api/v1';
+
+    // Update Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock-display').textContent =
+        now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Show Snackbar
+    function showSnackbar(text) {
+      const sb = document.getElementById('snackbar');
+      document.getElementById('snackbar-text').textContent = text;
+      sb.classList.add('visible');
+      setTimeout(() => { sb.classList.remove('visible'); }, 3500);
+    }
+
+    // Role login simulation (stores token just like SharedPreferences)
+    async function loginRole(role) {
+      document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`btn-${role}`).classList.add('active');
+
+      const creds = {
+        student: { email: 'student@university.edu', password: 'password123' },
+        faculty: { email: 'msantos@university.edu', password: 'faculty@2025' },
+        admin: { email: 'admin@university.edu', password: 'admin@2025' }
+      }[role];
+
+      document.getElementById('auth-status').textContent = `Authenticating ${role} (${creds.email})...`;
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(creds)
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentToken = data.data.token;
+          currentUser = data.data.user;
+          localStorage.setItem('auth_token', currentToken);
+          document.getElementById('auth-status').innerHTML =
+            `<strong>Status:</strong> Authenticated as ${currentUser.name} (${currentUser.role})<br>` +
+            `<strong>Token:</strong> <code>${currentToken.substring(0, 15)}...</code>`;
+          loadUnreadCount();
+          loadScreen(currentTabIndex);
+        } else {
+          document.getElementById('auth-status').textContent = 'Login failed: ' + data.message;
+        }
+      } catch (err) {
+        document.getElementById('auth-status').textContent = 'Network error during login.';
+      }
+    }
+
+    // AuthInterceptor equivalent: automatically injects Bearer token
+    async function apiFetch(endpoint, options = {}) {
+      if (simulatedOffline) {
+        throw new Error("No internet connection. Check your WiFi.");
+      }
+      options.headers = options.headers || {};
+      options.headers['Accept'] = 'application/json';
+      options.headers['Content-Type'] = 'application/json';
+      if (currentToken) {
+        options.headers['Authorization'] = `Bearer ${currentToken}`;
+      }
+      const res = await fetch(`${API_BASE}${endpoint}`, options);
+      if (res.status === 401) {
+        localStorage.removeItem('auth_token');
+        showSnackbar("Token expired (401). Redirecting to login...");
+        throw new Error("Session expired. Please log in again.");
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || `Error ${res.status}`);
+      }
+      return data;
+    }
+
+    // Load unread notification count for HomeScreen badge
+    async function loadUnreadCount() {
+      try {
+        const res = await apiFetch('/notifications');
+        unreadCount = res.data.unread_count || 0;
+        updateBadgeUI();
+      } catch (_) {}
+    }
+
+    function updateBadgeUI() {
+      const badge = document.getElementById('nav-badge');
+      badge.textContent = unreadCount;
+      badge.classList.toggle('visible', unreadCount > 0);
+      if (currentTabIndex === 3) {
+        document.getElementById('app-bar-title').textContent = `Notifications (${unreadCount} unread)`;
+      }
+    }
+
+    function switchTab(index) {
+      currentTabIndex = index;
+      document.querySelectorAll('.nav-item').forEach((item, i) => {
+        item.classList.toggle('active', i === index);
+      });
+      document.getElementById('schedule-tabs').classList.toggle('visible', index === 2);
+      loadScreen(index);
+    }
+
+    function refreshCurrentScreen() {
+      loadScreen(currentTabIndex);
+    }
+
+    // Load Screen router
+    function loadScreen(index) {
+      const body = document.getElementById('screen-body');
+      body.innerHTML = '<div class="spinner"></div>';
+      switch (index) {
+        case 0:
+          document.getElementById('app-bar-title').textContent = 'Announcements';
+          renderAnnouncements();
+          break;
+        case 1:
+          document.getElementById('app-bar-title').textContent = 'Events';
+          renderEvents();
+          break;
+        case 2:
+          document.getElementById('app-bar-title').textContent = `Schedule — ${currentUser ? currentUser.name : ''}`;
+          renderSchedule();
+          break;
+        case 3:
+          document.getElementById('app-bar-title').textContent = `Notifications (${unreadCount} unread)`;
+          renderNotifications();
+          break;
+      }
+    }
+
+    // 1. Announcements Screen
+    async function renderAnnouncements() {
+      const body = document.getElementById('screen-body');
+      try {
+        const res = await apiFetch('/announcements');
+        const list = res.data || [];
+        if (list.length === 0) {
+          body.innerHTML = '<div class="empty-state">No announcements available.</div>';
+          return;
+        }
+        body.innerHTML = list.map(a => {
+          const isHigh = a.priority === 'high';
+          const avatarClass = isHigh ? 'avatar-red' : 'avatar-blue';
+          const icon = a.is_pinned ? '📌' : '📢';
+          const dateStr = a.created_at ? a.created_at.substring(0, 10) : '';
+          return `
+            <div class="card ${a.is_pinned ? 'pinned' : ''}">
+              <div class="avatar-icon ${avatarClass}">${icon}</div>
+              <div class="card-body">
+                <div class="card-title">${a.title}</div>
+                <div class="card-text">${a.body}</div>
+                <div class="chip-row">
+                  <span class="chip">${a.category}</span>
+                  ${a.is_pinned ? '<span class="chip chip-pinned">Pinned</span>' : ''}
+                </div>
+              </div>
+              <div class="card-date">${dateStr}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        renderErrorState(body, err.message, renderAnnouncements);
+      }
+    }
+
+    // 2. Events Screen
+    async function renderEvents() {
+      const body = document.getElementById('screen-body');
+      try {
+        const res = await apiFetch('/events');
+        const list = res.data || [];
+        if (list.length === 0) {
+          body.innerHTML = '<div class="empty-state">No upcoming events.</div>';
+          return;
+        }
+        body.innerHTML = list.map(e => {
+          return `
+            <div class="event-card">
+              <div class="card-title title-15">${e.title}</div>
+              <div class="card-text">${e.description}</div>
+              <div class="event-meta">
+                <div class="event-meta-item">📅 ${e.date}</div>
+                <div class="event-meta-item truncate">📍 ${e.location}</div>
+              </div>
+              <div class="event-footer">
+                <div class="rsvp-counter">${e.rsvp_count}/${e.capacity} RSVPs</div>
+                ${e.is_full
+                  ? '<span class="chip-full">Full</span>'
+                  : `<button id="rsvp-btn-${e.id}" class="rsvp-btn" onclick="rsvpEvent(${e.id}, '${e.title.replace(/'/g, "\\'")}')">RSVP</button>`
+                }
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        renderErrorState(body, err.message, renderEvents);
+      }
+    }
+
+    async function rsvpEvent(eventId, title) {
+      const btn = document.getElementById(`rsvp-btn-${eventId}`);
+      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      try {
+        await apiFetch(`/events/${eventId}/rsvp`, { method: 'POST' });
+        showSnackbar(`RSVP confirmed for ${title}!`);
+        renderEvents();
+      } catch (err) {
+        showSnackbar(err.message || 'RSVP failed.');
+        if (btn) { btn.disabled = false; btn.textContent = 'RSVP'; }
+      }
+    }
+
+    // 3. Schedule Screen
+    async function renderSchedule() {
+      const body = document.getElementById('screen-body');
+      const tabsContainer = document.getElementById('schedule-tabs');
+      try {
+        const res = await apiFetch('/schedules');
+        const data = res.data;
+        const days = data.weekly_schedule || [];
+        const summary = data.summary || {};
+
+        // Find today's day
+        const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const today = dayNames[new Date().getDay()];
+        if (!selectedScheduleDay) {
+          const match = days.find(d => d.day.toLowerCase() === today.toLowerCase());
+          selectedScheduleDay = match ? match.day : (days[0] ? days[0].day : 'Monday');
+        }
+
+        // Render Tabs
+        tabsContainer.innerHTML = days.map(d => `
+          <button class="day-tab ${d.day === selectedScheduleDay ? 'active' : ''}" onclick="selectScheduleDay('${d.day}')">
+            ${d.day.substring(0, 3)}
+          </button>
+        `).join('');
+
+        // Find selected day classes
+        const dayData = days.find(d => d.day === selectedScheduleDay) || { classes: [] };
+        const classes = dayData.classes || [];
+
+        let classHtml = '';
+        if (classes.length === 0) {
+          classHtml = '<div class="empty-state-classes">No classes on this day.</div>';
+        } else {
+          classHtml = classes.map(c => `
+            <div class="card">
+              <div class="avatar-icon avatar-blue">${(c.subject_code || 'CS').substring(0, 2)}</div>
+              <div class="card-body">
+                <div class="card-title">${c.subject_name || c.subject_code}</div>
+                <div class="card-text">${c.room} &bull; ${c.time_start}-${c.time_end}</div>
+              </div>
+              <div class="card-date">${c.instructor || ''}</div>
+            </div>
+          `).join('');
+        }
+
+        body.innerHTML = `
+          <div class="summary-banner">
+            ${summary.total_subjects || 0} subjects &bull; ${summary.total_units || 0} units &bull; ${summary.school_year || ''} ${summary.semester || ''} Sem
+          </div>
+          <div class="schedule-classes-container">
+            ${classHtml}
+          </div>
+        `;
+      } catch (err) {
+        renderErrorState(body, err.message, renderSchedule);
+      }
+    }
+
+    function selectScheduleDay(day) {
+      selectedScheduleDay = day;
+      renderSchedule();
+    }
+
+    // 4. Notifications Screen
+    async function renderNotifications() {
+      const body = document.getElementById('screen-body');
+      try {
+        const res = await apiFetch('/notifications');
+        const list = res.data.notifications || [];
+        unreadCount = res.data.unread_count || 0;
+        updateBadgeUI();
+
+        if (list.length === 0) {
+          body.innerHTML = '<div class="empty-state">No notifications.</div>';
+          return;
+        }
+
+        body.innerHTML = list.map(n => {
+          return `
+            <div id="notif-${n.id}" class="notif-tile ${!n.is_read ? 'unread' : ''}" onclick="markNotifRead(${n.id}, ${n.is_read})">
+              <div class="notif-bell ${n.is_read ? 'read' : 'unread'}">
+                🔔
+              </div>
+              <div class="notif-content">
+                <div class="notif-title ${n.is_read ? 'read' : 'unread'}">
+                  ${n.title}
+                </div>
+                <div class="notif-msg">
+                  ${n.message}
+                </div>
+              </div>
+              ${!n.is_read ? '<div class="notif-dot"></div>' : ''}
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        renderErrorState(body, err.message, renderNotifications);
+      }
+    }
+
+    // Optimistic UI update: mark as read without re-fetching full list
+    async function markNotifRead(id, wasRead) {
+      if (wasRead) return;
+      const tile = document.getElementById(`notif-${id}`);
+      if (tile) {
+        tile.classList.remove('unread');
+        const dot = tile.querySelector('.notif-dot');
+        if (dot) dot.remove();
+        const titleEl = tile.querySelector('.notif-title');
+        if (titleEl) {
+          titleEl.classList.remove('unread');
+          titleEl.classList.add('read');
+        }
+        const bellEl = tile.querySelector('.notif-bell');
+        if (bellEl) {
+          bellEl.classList.remove('unread');
+          bellEl.classList.add('read');
+        }
+      }
+      unreadCount = Math.max(0, unreadCount - 1);
+      updateBadgeUI();
+
+      try {
+        await apiFetch(`/notifications/${id}/read`, { method: 'PATCH' });
+      } catch (err) {
+        showSnackbar("Failed to mark as read.");
+        renderNotifications();
+      }
+    }
+
+    // Error State with Retry Button (Section 6 Three-State Pattern)
+    function renderErrorState(container, message, retryFn) {
+      container.innerHTML = `
+        <div class="error-container">
+          <div class="error-icon">⚠️</div>
+          <div class="error-msg">${message}</div>
+          <button class="rsvp-btn btn-center" onclick="window._currentRetry()">Retry</button>
+        </div>
+      `;
+      window._currentRetry = retryFn;
+    }
+
+    function logout() {
+      localStorage.removeItem('auth_token');
+      currentToken = null;
+      document.getElementById('screen-body').innerHTML = `
+        <div class="session-ended-box">
+          <div class="session-icon">🔒</div>
+          <h3 class="session-title">Session Ended</h3>
+          <p class="session-desc">Select a role on the right panel to sign in.</p>
+        </div>
+      `;
+      document.getElementById('auth-status').textContent = 'Signed out. Select a role above.';
+    }
+
+    // Checkpoint test trigger helpers
+    function triggerRsvpTest() {
+      switchTab(1);
+      setTimeout(() => {
+        const btn = document.querySelector('.rsvp-btn');
+        if (btn) btn.click();
+        else showSnackbar("All events are full or already RSVPed!");
+      }, 500);
+    }
+
+    function triggerMarkReadTest() {
+      switchTab(3);
+      setTimeout(() => {
+        const unreadTile = document.querySelector('.notif-tile.unread');
+        if (unreadTile) unreadTile.click();
+        else showSnackbar("No unread notifications left to mark!");
+      }, 500);
+    }
+
+    function triggerScheduleTabTest() {
+      switchTab(2);
+      showSnackbar("Viewing weekly schedule with today's classes.");
+    }
+
+    function testSimulateOffline() {
+      simulatedOffline = !simulatedOffline;
+      const btn = document.getElementById('offline-btn-label');
+      if (simulatedOffline) {
+        btn.textContent = "3. Restore Network Connection (Simulated Online)";
+        showSnackbar("Network disconnected! Reloading screen to test error handling...");
+      } else {
+        btn.textContent = "3. Simulate Network Outage (Error + Retry State)";
+        showSnackbar("Network restored! Testing retry button...");
+      }
+      refreshCurrentScreen();
+    }
+
+    // Startup
+    window.addEventListener('DOMContentLoaded', () => {
+      loginRole('student');
+    });
+  </script>
+</body>
+</html>
