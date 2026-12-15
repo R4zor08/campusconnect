@@ -20,7 +20,7 @@ CampusConnect is a campus portal monorepo: a **Laravel REST API** and a **Flutte
 
 | Layer | Technology |
 |-------|------------|
-| Backend | Laravel 11, PHP 8.2+, Laravel Sanctum |
+| Backend | Laravel 13, PHP 8.3+, Laravel Sanctum |
 | Frontend | Flutter / Dart (package name `campusconnect_mobile`) |
 | Database | MySQL 8+ |
 | API style | REST (`/api/v1/...`) |
@@ -77,9 +77,9 @@ Phase 6 will configure production hosts. Do not commit production secrets.
 
 ## Prerequisites
 
-- PHP 8.2+ and Composer
+- PHP 8.3+ and Composer
 - Node.js 18+ (Vite assets for Laravel)
-- MySQL 8+
+- MySQL 8+ (Railway-compatible)
 - Flutter SDK (stable channel)
 
 ## Local installation
@@ -165,8 +165,9 @@ GitHub integration evidence: `docs/GITHUB_INTEGRATION_REPORT.md`
 ## Security notes
 
 - Seed/demo passwords in tests and Postman are for **local development only**.
-- Laravel 11 is past upstream security EOL (ended 2026-03-12). Plan a Laravel 12/13 upgrade before public production (Phase 6).
+- Backend is on **Laravel 13** (security-supported). Keep `composer audit` clean before each production release.
 - Rotate any credentials that may have appeared in older repository history or local zip backups.
+- Phase 6 still requires host secrets, CORS/Sanctum domain wiring, and `APP_DEBUG=false` before public deploy.
 
 ## License
 

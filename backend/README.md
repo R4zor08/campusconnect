@@ -1,6 +1,6 @@
 # CampusConnect Backend
 
-Laravel REST API for CampusConnect. Deploy this directory as the application root on Render.
+Laravel **13** REST API for CampusConnect (PHP **8.3+**). Deploy this directory as the application root on Render.
 
 ## Quick start
 

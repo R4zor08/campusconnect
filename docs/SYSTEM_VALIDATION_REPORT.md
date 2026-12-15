@@ -1,14 +1,24 @@
 # CampusConnect — System Validation Report
 
-**Branch:** `refactor/folder-structure`  
+**Branch (original):** `refactor/folder-structure`  
 **Date:** 2026-12-15  
 **Git commit (pre-report work base):** `77993b5`  
 **Objective:** Validate reorganized monorepo before merge to `main` and Phase 5 deployment prep.  
-**Deployed?** No (by design). **Merged to main?** No (by design).
+**Deployed?** No (by design).
+
+### Addendum — Phase 5 security upgrade (same day)
+
+| Item | Updated status |
+|------|----------------|
+| Framework | **Laravel 13.46.0** on branch `phase5/laravel-upgrade-security` |
+| `composer audit` | **PASSED** (0 advisories) |
+| Backend tests re-run | **PASSED** (45/45) |
+| Frontend tests/builds re-run | **PASSED** |
+| Details | See `docs/PHASE5_SECURITY_UPGRADE_REPORT.md` |
 
 ---
 
-## Executive summary
+## Executive summary (original Phase 4/5 structure validation)
 
 | Area | Status |
 |------|--------|
@@ -19,11 +29,11 @@
 | Flutter Android APK release build | **PASSED** |
 | Live MySQL data integrity (no mutation) | **PASSED** |
 | Auth / RBAC / Sanctum (via PHPUnit) | **PASSED** |
-| Dependency security (`composer audit`) | **FAILED** (Laravel 11 EOL + advisories) |
-| Production deploy readiness | **BLOCKED** pending Laravel upgrade + host configs |
+| Dependency security (`composer audit`) | **PASSED** after Phase 5 upgrade (was FAILED on Laravel 11) |
+| Production deploy readiness | **Host wiring deferred to Phase 6** (framework security blocker cleared) |
 
 Overall functional validation of the reorganized codebase: **PASSED**.  
-Production security readiness for public hosting: **BLOCKED** until Laravel is upgraded off EOL 11.x.
+Framework security blocker: **RESOLVED** on `phase5/laravel-upgrade-security` (Laravel 13).
 
 ---
 

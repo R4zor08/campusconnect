@@ -73,6 +73,9 @@ backend/storage/app/public/*
 *.sql.gz
 *.dump
 *.bak
+backend/database/e2e.sqlite
+backend/.env.e2e
+backend/.env.livebak
 
 # ----- Logs / caches / coverage -----
 *.log
