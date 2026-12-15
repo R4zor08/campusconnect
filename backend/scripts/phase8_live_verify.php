@@ -85,7 +85,7 @@ $results['auth_register'] = $register['status'] === 201 && (bool) $token;
 echo 'check_auth_register='.pf($results['auth_register'])." status={$register['status']} token_present=".($token ? 'yes' : 'no')."\n";
 
 $me = $token ? req('GET', $base.'/api/v1/auth/me', null, $token) : ['status' => 0, 'body' => null];
-$meEmail = is_array($me['body']) ? ($me['body']['data']['email'] ?? null) : null;
+$meEmail = is_array($me['body']) ? ($me['body']['data']['email'] ?? $me['body']['email'] ?? null) : null;
 $results['auth_me'] = $me['status'] === 200 && $meEmail === $email;
 echo 'check_auth_me='.pf($results['auth_me'])." status={$me['status']} email_match=".($meEmail === $email ? 'yes' : 'no')."\n";
 
@@ -93,9 +93,50 @@ $ann = $token ? req('GET', $base.'/api/v1/announcements', null, $token) : ['stat
 $results['api_announcements'] = ($ann['status'] ?? 0) === 200;
 echo 'check_api_announcements='.pf($results['api_announcements'])." status={$ann['status']}\n";
 
+if ($token) {
+    $logout = req('POST', $base.'/api/v1/auth/logout', null, $token);
+    $results['auth_logout'] = in_array($logout['status'], [200, 204], true);
+    echo 'check_auth_logout='.pf($results['auth_logout'])." status={$logout['status']}\n";
+} else {
+    $results['auth_logout'] = false;
+    echo "check_auth_logout=FAIL\n";
+}
+
+$login = req('POST', $base.'/api/v1/auth/login', [
+    'email' => $email,
+    'password' => $password,
+]);
+$loginToken = null;
+if (is_array($login['body'])) {
+    $loginToken = $login['body']['data']['token'] ?? $login['body']['token'] ?? null;
+}
+$results['auth_login'] = $login['status'] === 200 && (bool) $loginToken;
+echo 'check_auth_login='.pf($results['auth_login'])." status={$login['status']} token_present=".($loginToken ? 'yes' : 'no')."\n";
+
+if ($loginToken) {
+    $me2 = req('GET', $base.'/api/v1/auth/me', null, $loginToken);
+    $me2Email = is_array($me2['body']) ? ($me2['body']['data']['email'] ?? $me2['body']['email'] ?? null) : null;
+    $results['auth_me_after_login'] = $me2['status'] === 200 && $me2Email === $email;
+    echo 'check_auth_me_after_login='.pf($results['auth_me_after_login'])." status={$me2['status']}\n";
+    $logout2 = req('POST', $base.'/api/v1/auth/logout', null, $loginToken);
+    $results['auth_logout_after_login'] = in_array($logout2['status'], [200, 204], true);
+    echo 'check_auth_logout_after_login='.pf($results['auth_logout_after_login'])." status={$logout2['status']}\n";
+} else {
+    $results['auth_me_after_login'] = false;
+    $results['auth_logout_after_login'] = false;
+    echo "check_auth_me_after_login=FAIL\n";
+    echo "check_auth_logout_after_login=FAIL\n";
+}
+
 $railwayUserFound = false;
 $tlsActive = false;
+$cleanupOk = false;
 $envFile = dirname(__DIR__).'/.env.railway';
+$healthCommit = is_array($health['body']) ? (string) ($health['body']['commit'] ?? '') : '';
+$expectedCommit = getenv('PHASE8_EXPECT_COMMIT') ?: 'fc9fc02';
+$results['live_commit'] = $healthCommit !== '' && str_starts_with($healthCommit, substr($expectedCommit, 0, 7));
+echo 'live_commit='.($healthCommit !== '' ? $healthCommit : 'n/a').' expected='.$expectedCommit.' check='.pf($results['live_commit'])."\n";
+
 if (is_file($envFile) && $email) {
     $env = [];
     foreach (file($envFile, FILE_IGNORE_NEW_LINES) as $line) {
@@ -112,6 +153,13 @@ if (is_file($envFile) && $email) {
         $env[$k] = $v;
     }
     try {
+        $ca = $env['MYSQL_ATTR_SSL_CA'] ?? '';
+        if ($ca === '' || ! is_readable($ca)) {
+            $bundled = dirname(__DIR__).'/certs/railway-mysql-ca.pem';
+            if (is_readable($bundled)) {
+                $ca = $bundled;
+            }
+        }
         $pdo = new PDO(
             sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $env['DB_HOST'], (int) $env['DB_PORT'], $env['DB_DATABASE']),
             $env['DB_USERNAME'],
@@ -119,7 +167,7 @@ if (is_file($envFile) && $email) {
             [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_TIMEOUT => 30,
-                PDO::MYSQL_ATTR_SSL_CA => $env['MYSQL_ATTR_SSL_CA'],
+                PDO::MYSQL_ATTR_SSL_CA => $ca,
                 PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
             ]
         );
@@ -127,27 +175,34 @@ if (is_file($envFile) && $email) {
         $tlsActive = $cipher !== '';
         $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
         $stmt->execute([$email]);
-        $railwayUserFound = (bool) $stmt->fetchColumn();
+        $userId = $stmt->fetchColumn();
+        $railwayUserFound = (bool) $userId;
         echo 'railway_db='.($env['DB_DATABASE'] ?? '')."\n";
         echo 'railway_tls_cipher='.($tlsActive ? $cipher : 'none')."\n";
         echo 'railway_user_persisted='.($railwayUserFound ? 'yes' : 'no')."\n";
+
+        // Remove only this disposable Phase 8 user (+ tokens). Never touch other rows.
+        if ($userId && str_ends_with($email, '@example.com') && str_starts_with($email, 'phase8.verify.')) {
+            $pdo->prepare('DELETE FROM personal_access_tokens WHERE tokenable_type LIKE ? AND tokenable_id = ?')
+                ->execute(['%User%', $userId]);
+            $pdo->prepare('DELETE FROM users WHERE id = ? AND email = ?')->execute([$userId, $email]);
+            $check = $pdo->prepare('SELECT COUNT(*) FROM users WHERE email = ?');
+            $check->execute([$email]);
+            $cleanupOk = ((int) $check->fetchColumn()) === 0;
+            echo 'railway_user_cleanup='.($cleanupOk ? 'removed' : 'FAILED')."\n";
+        } else {
+            echo "railway_user_cleanup=skipped\n";
+        }
     } catch (Throwable $e) {
         echo 'railway_probe_error='.preg_replace('/password=[^;\s]+/i', 'password=***', $e->getMessage())."\n";
     }
 }
 $results['render_writes_railway'] = $railwayUserFound;
 $results['railway_tls_verify'] = $tlsActive;
+$results['railway_cleanup'] = $cleanupOk || ! $railwayUserFound;
 echo 'check_render_writes_railway='.pf($results['render_writes_railway'])."\n";
 echo 'check_railway_tls_verify='.pf($results['railway_tls_verify'])."\n";
-
-if ($token) {
-    $logout = req('POST', $base.'/api/v1/auth/logout', null, $token);
-    $results['auth_logout'] = in_array($logout['status'], [200, 204], true);
-    echo 'check_auth_logout='.pf($results['auth_logout'])." status={$logout['status']}\n";
-} else {
-    $results['auth_logout'] = false;
-    echo "check_auth_logout=FAIL\n";
-}
+echo 'check_railway_cleanup='.pf($results['railway_cleanup'])."\n";
 
 $failed = array_keys(array_filter($results, static fn ($v) => $v !== true));
 echo 'phase8_status='.($failed === [] ? 'PASS' : 'FAIL')."\n";

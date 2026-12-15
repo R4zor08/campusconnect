@@ -15,13 +15,37 @@ Override API base URL:
 flutter run --dart-define=BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
-## Web build (future Vercel)
+## Flutter SDK pin
+
+Pinned in `.flutter-version` (currently **3.47.8**). Vercel install/build scripts clone that tag.
+
+## Web build (Vercel)
 
 ```bash
-flutter build web --release --dart-define=BASE_URL=https://YOUR_RENDER_API/api/v1
+flutter build web --release --dart-define=BASE_URL=https://campusconnect-api-wjga.onrender.com/api/v1
 ```
 
 Output: `build/web/`
+
+### Vercel project settings
+
+| Setting | Value |
+|---------|--------|
+| **Root Directory** | `frontend` |
+| **Framework Preset** | Other |
+| **Install Command** | `bash tool/vercel_install.sh` |
+| **Build Command** | `bash tool/vercel_build.sh` |
+| **Output Directory** | `build/web` |
+
+Environment variables (Production / Preview / Development):
+
+| Name | Value |
+|------|--------|
+| `BASE_URL` | `https://campusconnect-api-wjga.onrender.com/api/v1` |
+
+`vercel.json` wires install/build/output and SPA fallback to `index.html`. The build script passes `BASE_URL` through `--dart-define=BASE_URL=…` (required for `String.fromEnvironment`).
+
+**After first Vercel URL is known:** set Render `CORS_ALLOWED_ORIGINS` (and Sanctum domains if cookie auth is used) to that origin. Token Bearer auth does not need stateful Sanctum domains.
 
 ## Package name
 

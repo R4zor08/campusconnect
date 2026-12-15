@@ -1,53 +1,67 @@
 # Phase 8 Verification Report — Render API
 
-**Date:** 2026-12-15 (updated)  
+**Date:** 2026-12-16  
 **Target:** https://campusconnect-api-wjga.onrender.com  
-**Method:** Read-only probes + disposable Sanctum register attempts; no credential disclosure; existing Railway data not mutated beyond disposable `@example.com` users.
+**Live commit:** `fc9fc02`  
+**Method:** `php backend/scripts/phase8_live_verify.php` — disposable Sanctum user (`phase8.verify.*@example.com`); Railway TLS verify on; test user + tokens removed after checks; no secrets printed; existing Railway data preserved.
 
 ## Summary
 
 | Area | Result |
 |------|--------|
-| Public health (`/up`, `/api/v1/health`) | **PASS** when service is up (commit reported in JSON) |
-| `render.yaml` `autoDeployTrigger: commit` | **Synced in repo** (pushed to `main`) |
-| Local Railway TLS (CA + cert CN verify) | **PASS** |
-| Local MySQL TLS proxy (verified upstream) | **PASS** (`scripts/test_mysql_ssl_proxy.php`) |
-| Render → Railway via proxy (live) | **Blocked on deploy lag** — live instance stuck on `eb368cb` while `main` is at newer commits |
-| Sanctum register/login on Render | **Pending** until latest `main` is running |
-| Overall Phase 8 | **FAIL** until live commit ≥ `4c96415` and `/api/v1/health/ready` → `database=ok` |
-
-## What was fixed on `main`
-
-1. **`docker/mysql_ssl_proxy.php`** — MySQL SSLRequest + TLS with `verify_peer` / `peer_name=<cert CN>` against `certs/railway-mysql-ca.pem`; dual handshake; `caching_sha2` fast-auth (`0x01 0x03`) handled correctly; post-auth command seq reset to 0; resultset relay; advertise MySQL `8.4.0-proxy` so Laravel does not set removed `NO_AUTO_CREATE_USER`.
-2. **`config/database.php`** — explicit MySQL 8+/9 `modes` without `NO_AUTO_CREATE_USER`.
-3. **`docker/entrypoint.sh`** — start proxy, point Laravel at `127.0.0.1:3307`, clear PDO SSL attrs for the local hop only (upstream still verified).
-4. **`render.yaml`** — `autoDeployTrigger: commit` preserved with other env keys.
+| `GET /up` | **PASS** (HTTP 200) |
+| `GET /api/v1/health` | **PASS** (`success=true`, `commit=fc9fc02`) |
+| `GET /api/v1/health/ready` | **PASS** (`database=ok`) |
+| Upstream Railway TLS (CA + cert verify) | **PASS** (`Ssl_cipher=TLS_AES_128_GCM_SHA256`) |
+| Sanctum rejects anonymous `/auth/me` | **PASS** (401) |
+| Sanctum register → me → logout | **PASS** |
+| Sanctum login → me → logout | **PASS** |
+| Authenticated `GET /announcements` | **PASS** |
+| Render writes reach `campusconnect_db` | **PASS** |
+| Disposable test user cleanup | **PASS** (removed) |
+| `render.yaml` `autoDeployTrigger: commit` | **Synced** |
+| **Overall Phase 8** | **PASS — COMPLETE** |
 
 ## Live evidence (non-sensitive)
 
-- Commit reported by live `/api/v1/health` while debugging: `eb368cb` (sql_mode fix live).
-- On that build, readiness first failed with MySQL **1231** (`sql_mode` / `NO_AUTO_CREATE_USER`) — fixed on `main`.
-- After that, `/api/v1/health/ready` **hung** (0-byte timeout) because upstream TLS ran before the local greeting, wedging `php artisan serve`.
-- Follow-up commits `24eeb24` / `4c96415` greet locally first, resolve Railway over IPv4 A records, and remove blocking boot smoke tests — **not yet observed on the live hostname**.
+```
+base=https://campusconnect-api-wjga.onrender.com
+check_health_up=PASS status=200
+check_health_api=PASS status=200
+check_health_ready=PASS status=200 body_database=ok
+check_sanctum_rejects_anon=PASS status=401
+check_auth_register=PASS status=201 token_present=yes
+check_auth_me=PASS status=200 email_match=yes
+check_api_announcements=PASS status=200
+check_auth_logout=PASS status=200
+check_auth_login=PASS status=200 token_present=yes
+check_auth_me_after_login=PASS status=200
+check_auth_logout_after_login=PASS status=200
+live_commit=fc9fc02 expected=fc9fc02 check=PASS
+railway_db=campusconnect_db
+railway_tls_cipher=TLS_AES_128_GCM_SHA256
+railway_user_persisted=yes
+railway_user_cleanup=removed
+check_render_writes_railway=PASS
+check_railway_tls_verify=PASS
+check_railway_cleanup=PASS
+phase8_status=PASS
+credentials_printed=no
+```
 
-## Required operator action if Auto-Deploy stalled
+## Boot / TLS stack on `fc9fc02` (reference)
 
-In Render Dashboard → `campusconnect-api` → **Manual Deploy** → deploy latest `main` (`4c96415` or newer). Confirm Auto-Deploy is **On Commit** and Blueprint matches `render.yaml`.
-
-## Retest checklist after new deploy
-
-1. `GET /api/v1/health` → `commit` matches latest `main` (7-char SHA).
-2. `GET /api/v1/health/ready` → `200` and `database=ok`.
-3. `php backend/scripts/phase8_live_verify.php` → `phase8_status=PASS`.
-4. Local Railway probe still shows TLS cipher (no verify-off).
+1. **`docker/entrypoint.sh`** — supervised MySQL TLS proxy in background (bounded ≤2s wait); HTTP `exec` immediately on `0.0.0.0:${PORT:-10000}`; empty `MYSQL_ATTR_SSL_CA` for cleartext loopback only.
+2. **`docker/mysql_ssl_proxy.php`** — upstream SSLRequest + TLS with `verify_peer` / `peer_name=<cert CN>`; `COM_STMT_PREPARE` / execute relay; probe disconnects logged quietly.
+3. **`PHP_CLI_SERVER_WORKERS=4`** — keeps `/up` responsive if a DB worker blocks.
 
 ## Phase 9 readiness
 
 | Gate | Status |
 |------|--------|
 | Render URL live | **GO** |
-| Public health + Sanctum anon guard | **GO** when not 502 |
-| Production DB via Render (Sanctum / CRUD) | **NO-GO** until ready=ok on latest commit |
-| Vercel frontend wiring | **NO-GO** |
+| Public health + Sanctum auth on production DB | **GO** |
+| Railway TLS verify (no verify-off) | **GO** |
+| Vercel frontend wiring | **NO-GO** (Phase 9+) |
 
-**Verdict:** Phase 9 remains blocked until the live service runs the hang/sql_mode proxy fixes and `/api/v1/health/ready` returns `database=ok`.
+**Verdict:** Phase 8 is **complete**. Production API on `fc9fc02` is verified; no redeploy required from this verification.
