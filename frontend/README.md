@@ -15,6 +15,21 @@ Override API base URL:
 flutter run --dart-define=BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
+Local demo credential auto-fill on role chips (disabled by default). Pass
+credentials only via dart-defines — they are not hardcoded in the app:
+
+```bash
+flutter run --dart-define=DEMO_MODE=true \
+  --dart-define=DEMO_STUDENT_EMAIL=... \
+  --dart-define=DEMO_STUDENT_PASSWORD=... \
+  --dart-define=DEMO_FACULTY_EMAIL=... \
+  --dart-define=DEMO_FACULTY_PASSWORD=... \
+  --dart-define=DEMO_ADMIN_EMAIL=... \
+  --dart-define=DEMO_ADMIN_PASSWORD=...
+```
+
+Production / Vercel builds set `DEMO_MODE=false` so Student / Faculty / Admin only select a role (no credential fill).
+
 ## Flutter SDK pin
 
 Pinned in `.flutter-version` (currently **3.47.8**). Vercel install/build scripts clone that tag.

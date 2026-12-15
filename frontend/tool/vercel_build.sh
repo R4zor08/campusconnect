@@ -15,4 +15,7 @@ BASE_URL="${BASE_URL:-https://campusconnect-api-wjga.onrender.com/api/v1}"
 echo "vercel_build: Flutter $(flutter --version | head -n 1)"
 echo "vercel_build: BASE_URL=${BASE_URL}"
 
-flutter build web --release --dart-define=BASE_URL="${BASE_URL}"
+# DEMO_MODE must stay false in production so role chips never auto-fill credentials.
+flutter build web --release \
+  --dart-define=BASE_URL="${BASE_URL}" \
+  --dart-define=DEMO_MODE=false

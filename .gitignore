@@ -82,6 +82,7 @@ backend/.env.e2e
 backend/.env.livebak
 backend/.env.railway
 backend/storage/app/railway_tls/
+backend/storage/backups/
 
 # ----- Logs / caches / coverage -----
 *.log

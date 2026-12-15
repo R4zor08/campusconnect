@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
+import '../config.dart';
 import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -18,6 +19,9 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _emailError;
   String? _passwordError;
   String? _generalError;
+  /// Visual role selection only (student | faculty | admin). Credentials are
+  /// never filled unless [AppConfig.demoMode] is enabled for local development.
+  String? _selectedRole;
 
   @override
   void dispose() {
@@ -196,34 +200,33 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 20),
 
-              // Quick login helper chips for testing
+              // Role chips: production selects role only (no credential fill).
+              Text(
+                AppConfig.demoMode
+                    ? 'Demo mode: tap a role to fill local test credentials'
+                    : 'Select your role, then enter your credentials',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
                 children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.person, size: 16),
-                    label: const Text('Student'),
-                    onPressed: () {
-                      _emailController.text = 'student@university.edu';
-                      _passwordController.text = 'password123';
-                    },
+                  _roleChip(
+                    role: 'student',
+                    label: 'Student',
+                    icon: Icons.person,
                   ),
-                  ActionChip(
-                    avatar: const Icon(Icons.school, size: 16),
-                    label: const Text('Faculty'),
-                    onPressed: () {
-                      _emailController.text = 'msantos@university.edu';
-                      _passwordController.text = 'faculty@2025';
-                    },
+                  _roleChip(
+                    role: 'faculty',
+                    label: 'Faculty',
+                    icon: Icons.school,
                   ),
-                  ActionChip(
-                    avatar: const Icon(Icons.security, size: 16),
-                    label: const Text('Admin'),
-                    onPressed: () {
-                      _emailController.text = 'admin@university.edu';
-                      _passwordController.text = 'admin@2025';
-                    },
+                  _roleChip(
+                    role: 'admin',
+                    label: 'Admin',
+                    icon: Icons.security,
                   ),
                 ],
               ),
@@ -246,5 +249,57 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     );
+  }
+
+  Widget _roleChip({
+    required String role,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _selectedRole == role;
+    return FilterChip(
+      avatar: Icon(icon, size: 16),
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => _selectRole(role),
+    );
+  }
+
+  void _selectRole(String role) {
+    setState(() {
+      _selectedRole = role;
+      _generalError = null;
+      // Production / Vercel: never auto-fill or expose credentials.
+      if (!AppConfig.demoMode) {
+        return;
+      }
+      // Local DEMO_MODE only — values come from --dart-define (not hardcoded).
+      switch (role) {
+        case 'student':
+          if (AppConfig.demoStudentEmail.isNotEmpty) {
+            _emailController.text = AppConfig.demoStudentEmail;
+          }
+          if (AppConfig.demoStudentPassword.isNotEmpty) {
+            _passwordController.text = AppConfig.demoStudentPassword;
+          }
+          break;
+        case 'faculty':
+          if (AppConfig.demoFacultyEmail.isNotEmpty) {
+            _emailController.text = AppConfig.demoFacultyEmail;
+          }
+          if (AppConfig.demoFacultyPassword.isNotEmpty) {
+            _passwordController.text = AppConfig.demoFacultyPassword;
+          }
+          break;
+        case 'admin':
+          if (AppConfig.demoAdminEmail.isNotEmpty) {
+            _emailController.text = AppConfig.demoAdminEmail;
+          }
+          if (AppConfig.demoAdminPassword.isNotEmpty) {
+            _passwordController.text = AppConfig.demoAdminPassword;
+          }
+          break;
+      }
+    });
   }
 }
