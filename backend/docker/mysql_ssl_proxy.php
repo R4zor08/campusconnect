@@ -548,7 +548,7 @@ function handle_client(
     fclose($client);
 }
 
-$canFork = function_exists('pcntl_fork');
+$canFork = function_exists('pcntl_fork') && getenv('RAILWAY_MYSQL_PROXY_NO_FORK') !== '1';
 
 while (true) {
     $client = @stream_socket_accept($server, 0);

@@ -50,6 +50,10 @@ Route::get('/v1/health/ready', function () {
             $reason = 'auth';
         } elseif (stripos($msg, 'SSL') !== false || stripos($msg, 'TLS') !== false) {
             $reason = 'tls';
+        } elseif (stripos($msg, 'packets out of order') !== false) {
+            $reason = 'protocol';
+        } elseif (stripos($msg, 'server has gone away') !== false || stripos($msg, '2006') !== false) {
+            $reason = 'gone_away';
         } elseif (stripos($msg, 'Connection refused') !== false || stripos($msg, 'timed out') !== false || stripos($msg, '2002') !== false) {
             $reason = 'network';
         }
