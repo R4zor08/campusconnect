@@ -28,8 +28,10 @@ services:
         value: info
       - key: DB_CONNECTION
         value: mysql
-      # Must be the MySQL auto-generated certificate CN (not the TCP proxy hostname).
+      # Prefer cert CN. Entrypoint remaps *.rlwy.net proxy hostnames to this CN at boot.
       - key: DB_HOST
+        value: MySQL_Server_9.7.4_Auto_Generated_Server_Certificate
+      - key: RAILWAY_MYSQL_CERT_CN
         value: MySQL_Server_9.7.4_Auto_Generated_Server_Certificate
       - key: DB_PORT
         value: "22639"
