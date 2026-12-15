@@ -340,7 +340,8 @@ function local_handshake_until_auth($client, string $user, string $pass): int
         | CLIENT_LONG_PASSWORD | CLIENT_LONG_FLAG | CLIENT_TRANSACTIONS | CLIENT_MULTI_RESULTS
         | CLIENT_CONNECT_WITH_DB | CLIENT_FOUND_ROWS;
     // Do NOT advertise CLIENT_SSL or CLIENT_DEPRECATE_EOF on the local hop.
-    $payload = chr(10).'5.7.40-proxy'."\0";
+    // Advertise 8.4+ so Laravel omits removed NO_AUTO_CREATE_USER from sql_mode.
+    $payload = chr(10).'8.4.0-proxy'."\0";
     $payload .= pack('V', random_int(1, 0x7FFFFFFF));
     $payload .= $salt1."\0";
     $payload .= pack('v', $caps & 0xFFFF);
