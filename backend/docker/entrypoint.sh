@@ -1,6 +1,7 @@
 #!/bin/sh
-# Map MySQL cert CN -> live Railway proxy IP, then use PDO MYSQL_ATTR_SSL_* with verify.
-# (MySQL speaks cleartext then SSLRequest; generic TLS wrappers like stunnel cannot be used.)
+# Prefer cert-CN DB_HOST via /etc/hosts mapping for full hostname verification.
+# If hosts cannot be written (common on some PaaS), fall back to the Railway
+# proxy hostname while still requiring MYSQL_ATTR_SSL_CA + VERIFY_SERVER_CERT.
 set -eu
 
 PROXY_HOST="${RAILWAY_MYSQL_PROXY_HOST:-interchange.proxy.rlwy.net}"
@@ -10,13 +11,10 @@ MARKER="campusconnect-railway-tls"
 mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 
-# Remap proxy hostname DB_HOST to cert CN before config:cache
-case "${DB_HOST:-}" in
-  *.rlwy.net|*.railway.app|*.proxy.rlwy.net|"")
-    export DB_HOST="${CERT_CN}"
-    echo "railway-tls: DB_HOST set to cert CN (${CERT_CN})"
-    ;;
-esac
+export MYSQL_ATTR_SSL_CA="${MYSQL_ATTR_SSL_CA:-/var/www/html/certs/railway-mysql-ca.pem}"
+export MYSQL_ATTR_SSL_VERIFY_SERVER_CERT="${MYSQL_ATTR_SSL_VERIFY_SERVER_CERT:-true}"
+export DB_DATABASE="${DB_DATABASE:-campusconnect_db}"
+export DB_PORT="${DB_PORT:-22639}"
 
 resolve_proxy_ip() {
   host="$1"
@@ -34,21 +32,29 @@ resolve_proxy_ip() {
 }
 
 IP="$(resolve_proxy_ip "${PROXY_HOST}")"
-if [ -n "${IP}" ] && [ -n "${DB_HOST}" ] && [ -w /etc/hosts ]; then
+MAPPED=0
+if [ -n "${IP}" ] && [ -w /etc/hosts ]; then
   TMP="$(mktemp)"
   grep -v "${MARKER}" /etc/hosts > "${TMP}" || true
-  printf '%s %s # %s\n' "${IP}" "${DB_HOST}" "${MARKER}" >> "${TMP}"
+  printf '%s %s # %s\n' "${IP}" "${CERT_CN}" "${MARKER}" >> "${TMP}"
   cat "${TMP}" > /etc/hosts
   rm -f "${TMP}"
-  RESOLVED="$(getent hosts "${DB_HOST}" 2>/dev/null | awk '{print $1; exit}' || true)"
-  echo "railway-tls: hosts map ${DB_HOST} -> ${IP} (resolve=${RESOLVED:-none})"
+  RESOLVED="$(getent hosts "${CERT_CN}" 2>/dev/null | awk '{print $1; exit}' || true)"
+  if [ "${RESOLVED}" = "${IP}" ]; then
+    export DB_HOST="${CERT_CN}"
+    MAPPED=1
+    echo "railway-tls: OK identity host=${CERT_CN} -> ${IP} (verify CN+CA)"
+  else
+    echo "railway-tls: WARN hosts write did not stick (resolve=${RESOLVED:-none})"
+  fi
 else
-  echo "railway-tls: ERROR cannot write hosts mapping (ip=${IP:-none} writable=$([ -w /etc/hosts ] && echo yes || echo no))" >&2
+  echo "railway-tls: WARN cannot map hosts (ip=${IP:-none} writable=$([ -w /etc/hosts ] && echo yes || echo no))"
 fi
 
-export MYSQL_ATTR_SSL_CA="${MYSQL_ATTR_SSL_CA:-/var/www/html/certs/railway-mysql-ca.pem}"
-export MYSQL_ATTR_SSL_VERIFY_SERVER_CERT="${MYSQL_ATTR_SSL_VERIFY_SERVER_CERT:-true}"
-export DB_DATABASE="${DB_DATABASE:-campusconnect_db}"
-export DB_PORT="${DB_PORT:-22639}"
+if [ "${MAPPED}" -ne 1 ]; then
+  # Still require CA + verify; TCP host is the public proxy name (resolvable).
+  export DB_HOST="${PROXY_HOST}"
+  echo "railway-tls: fallback DB_HOST=${PROXY_HOST} with CA verify enabled"
+fi
 
 exec "$@"
