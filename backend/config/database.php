@@ -45,7 +45,19 @@ return [
         'mysql' => [
             'driver' => 'mysql',
             'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
+            // Prefer explicit DB_HOST. When Railway proxy is configured and DB_HOST is
+            // the unverifiable cert CN (does not resolve), use the proxy hostname for TCP
+            // while still applying MYSQL_ATTR_SSL_* verification below.
+            'host' => (static function () {
+                $host = env('DB_HOST', '127.0.0.1');
+                $proxy = env('RAILWAY_MYSQL_PROXY_HOST');
+                $cn = env('RAILWAY_MYSQL_CERT_CN', 'MySQL_Server_9.7.4_Auto_Generated_Server_Certificate');
+                if ($proxy && $host === $cn && gethostbyname($host) === $host) {
+                    return $proxy;
+                }
+
+                return $host;
+            })(),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),

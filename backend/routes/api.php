@@ -18,10 +18,13 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/v1/health', function () {
+    $commit = (string) config('app.release_commit', '');
+
     return response()->json([
         'success' => true,
         'message' => 'CampusConnect API is running.',
         'version' => '1.0.0',
+        'commit' => $commit !== '' ? substr($commit, 0, 7) : null,
         'timestamp' => now()->toDateTimeString(),
     ], 200);
 });
