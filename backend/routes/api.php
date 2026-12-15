@@ -62,11 +62,18 @@ Route::get('/v1/health/ready', function () {
         if (preg_match('/\[(\d{4})\]/', $msg, $m)) {
             $mysqlCode = (int) $m[1];
         }
+        // Safe diagnostic token only (no host/user/password fragments).
+        $token = preg_replace('/\b(?:host|user|password|dbname|database)=[^\s;]+/i', '', $msg) ?? '';
+        $token = preg_replace('/[^a-zA-Z0-9 _\[\]\.-]/', ' ', $token) ?? '';
+        $token = trim(preg_replace('/\s+/', ' ', $token) ?? '');
+        $token = substr($token, 0, 80);
 
         return response()->json([
             'success' => false,
             'database' => $reason,
             'mysql_code' => $mysqlCode,
+            'error_class' => class_basename($e),
+            'error_token' => $token !== '' ? $token : null,
             'timestamp' => now()->toDateTimeString(),
         ], 503);
     }
