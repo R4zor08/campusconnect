@@ -18,9 +18,10 @@ This guide covers the automated testing and verification of all **Module 12: Bui
 
 ### 1. Start the API Server
 
-Open a terminal in `c:\laragon\www\campusconnect-api12` and run:
+Open a terminal in the `backend/` directory of this monorepo and run:
 
 ```bash
+cd backend
 php artisan serve --port=8000
 ```
 

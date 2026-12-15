@@ -1,58 +1,68 @@
 # CampusConnect
 
-Campus portal monorepo: a **Laravel REST API** (backend) and a **Flutter** client (frontend) for campus announcements, events, schedules, notifications, and student workflows.
+Campus portal monorepo with a clearly separated **Laravel REST API** and **Flutter** client.
 
 **Repository:** https://github.com/R4zor08/campusconnect.git
 
-## Repository layout
+## Project structure
 
 ```
 campusconnect/
-├── app/                      # Laravel application code (API)
-├── bootstrap/
-├── config/
-├── database/                 # Migrations & seeders (MySQL schema)
-├── public/                   # Laravel web root
-├── resources/
-├── routes/                   # api.php, web.php, console.php
-├── storage/                  # Runtime storage (ignored contents)
-├── tests/                    # PHPUnit API tests
-├── postman/                  # API collection & local environment
-├── campusconnect_mobile/     # Flutter frontend (Android / iOS / Web / desktop)
-├── composer.json             # PHP dependencies (lockfile committed)
-├── package.json              # Vite/Tailwind toolchain (lockfile committed)
-├── .env.example              # Backend env template (copy to .env)
+├── backend/                  # Laravel REST API (deploy root for Render)
+│   ├── app/                  # Controllers, models, middleware, resources
+│   ├── bootstrap/
+│   ├── config/
+│   ├── database/             # Migrations & seeders (MySQL)
+│   ├── public/               # Web root
+│   ├── resources/
+│   ├── routes/               # api.php, web.php, console.php
+│   ├── storage/              # Runtime storage (ignored contents)
+│   ├── tests/                # PHPUnit
+│   ├── postman/              # API collection & local environment
+│   ├── artisan
+│   ├── composer.json
+│   ├── package.json          # Vite / Tailwind toolchain
+│   └── .env.example
+├── frontend/                 # Flutter app (deploy root for Vercel / Flutter Web)
+│   ├── lib/                  # App source (screens, features, services)
+│   ├── test/
+│   ├── web/                  # Flutter Web entry
+│   ├── android/ ios/ …       # Platform runners
+│   ├── pubspec.yaml
+│   └── pubspec.lock
+├── .gitignore
 └── README.md
 ```
 
-| Area | Path | Stack |
-|------|------|--------|
-| Backend API | repository root | Laravel + Sanctum + MySQL |
-| Frontend app | `campusconnect_mobile/` | Flutter / Dart |
+| Package | Path | Responsibility |
+|---------|------|----------------|
+| Backend API | `backend/` | Auth, students, announcements, events, schedules, notifications, chatbot |
+| Frontend app | `frontend/` | Flutter UI for mobile, desktop, and web |
 
-Local MySQL data stays on your machine (or Railway later). Database dumps and `.env` files are gitignored so student records and credentials are never pushed.
+The Dart package name remains `campusconnect_mobile` (imports unchanged). The folder name is `frontend/` for deployment clarity.
 
-## Planned deployment (not configured yet)
+## Planned deployment (not configured in this refactor)
 
-| Layer | Target |
-|-------|--------|
-| Frontend (Flutter Web) | Vercel |
-| Backend (Laravel API) | Render |
-| Database (MySQL) | Railway |
-| Source control | GitHub |
+| Layer | Target | Deploy root |
+|-------|--------|-------------|
+| Frontend (Flutter Web) | Vercel | `frontend/` |
+| Backend (Laravel API) | Render | `backend/` |
+| Database (MySQL) | Railway | external |
+| Source control | GitHub | this repo |
 
 ## Prerequisites
 
-- PHP 8.2+ with Composer
-- Node.js 18+ (Vite assets)
+- PHP 8.2+ and Composer
+- Node.js 18+ (Vite assets for Laravel)
 - MySQL 8+
 - Flutter SDK (stable)
 
-## Backend setup (Laravel API)
+## Backend setup (`backend/`)
 
 ```bash
+cd backend
 cp .env.example .env
-# Edit .env: APP_KEY, DB_* for your local MySQL
+# Set APP_KEY, DB_* for local MySQL (or Railway later)
 composer install
 php artisan key:generate
 php artisan migrate --seed
@@ -61,31 +71,54 @@ php artisan serve
 
 API base URL (local): `http://127.0.0.1:8000/api/v1`
 
-Postman collection: `postman/CampusConnect_API.postman_collection.json`  
-Guide: `POSTMAN_GUIDE.md`
+- Postman: `backend/postman/`
+- Guide: `backend/POSTMAN_GUIDE.md`
 
-## Frontend setup (Flutter)
+Run API tests:
 
 ```bash
-cd campusconnect_mobile
+cd backend
+php artisan test
+```
+
+## Frontend setup (`frontend/`)
+
+```bash
+cd frontend
 flutter pub get
 flutter run
 ```
 
-Default API URL is platform-aware (`lib/config.dart`). Override at build time:
+API URL is platform-aware in `frontend/lib/config.dart`. Override for production/staging:
 
 ```bash
 flutter run --dart-define=BASE_URL=https://your-api.example.com/api/v1
+flutter build web --dart-define=BASE_URL=https://your-api.example.com/api/v1
 ```
 
-For Flutter Web (future Vercel builds), pass the Render API URL via `--dart-define=BASE_URL=...`.
+Static analysis / tests:
+
+```bash
+cd frontend
+flutter analyze
+flutter test
+```
+
+## Environment configuration
+
+| File | Purpose |
+|------|---------|
+| `backend/.env` | Local secrets (gitignored) |
+| `backend/.env.example` | Template for local / Render / Railway DB vars |
+| `frontend` `--dart-define=BASE_URL` | API URL for builds (no secrets required in repo) |
+
+Never commit `.env`, database dumps, or private uploads.
 
 ## Security notes
 
-- Never commit `.env`, database dumps, or private uploads.
 - Seed/demo passwords in tests and Postman are for **local development only**.
-- Rotate any password that may have appeared in an old repository history.
+- Rotate credentials that may have appeared in older repository history.
 
 ## License
 
-Project source for CampusConnect. Laravel framework components remain under the MIT license.
+CampusConnect application source. Laravel framework components remain under the MIT license.
