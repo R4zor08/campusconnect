@@ -7,6 +7,7 @@ RUN apt-get update \
         unzip \
         curl \
         dnsutils \
+        stunnel4 \
         libzip-dev \
         libpng-dev \
         libonig-dev \

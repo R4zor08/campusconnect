@@ -56,7 +56,7 @@ Phase 8: public health **PASS**; Render→Railway MySQL / Sanctum DB auth **FAIL
 | `SANCTUM_STATEFUL_DOMAINS` | Vercel host(s), no scheme (optional for bearer-only clients) |
 | `CORS_ALLOWED_ORIGINS` | `https://<vercel-app>` (comma-separated) |
 
-TLS on Linux/Render: `docker/entrypoint.sh` resolves `RAILWAY_MYSQL_PROXY_HOST` at **each start** and maps `DB_HOST` (cert CN) in `/etc/hosts`. Certificate + hostname verification stay enabled; no fixed proxy IP.
+TLS on Linux/Render: `docker/entrypoint.sh` starts **stunnel** with `verifyChain=yes` and `checkHost=<MySQL cert CN>` against `certs/railway-mysql-ca.pem`, then points Laravel at `127.0.0.1:3307`. Certificate + hostname verification stay enabled on the Railway hop; no fixed proxy IP.
 
 Schema is already migrated on Railway — do **not** re-run destructive DB ops. Optional no-op release command: `php artisan migrate --force`.
 
