@@ -43,7 +43,7 @@ else
   echo "railway-tls: Laravel -> 127.0.0.1:${LOCAL_PORT}; upstream TLS verified against CA+CN"
 
   if [ -n "${DB_USERNAME:-}" ] && [ -n "${DB_PASSWORD:-}" ]; then
-    if php -r '$p=@new PDO("mysql:host=127.0.0.1;port=".(getenv("DB_PORT")?:3307).";dbname=".getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD"), [PDO::ATTR_TIMEOUT=>20, PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); $p->query("select 1"); echo "ok";' \
+    if php -d default_socket_timeout=15 -r '$p=@new PDO("mysql:host=127.0.0.1;port=".(getenv("DB_PORT")?:3307).";dbname=".getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD"), [PDO::ATTR_TIMEOUT=>15, PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); $p->query("select 1"); echo "ok";' \
       >/dev/null 2>/tmp/campusconnect_proxy_smoke.err; then
       echo "railway-tls: smoke PDO via proxy OK"
     else

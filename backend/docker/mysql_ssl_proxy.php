@@ -201,6 +201,10 @@ function upstream_connect(
     string $database
 ): array {
     $ctx = stream_context_create([
+        'socket' => [
+            // Prefer IPv4 bind; some hosts hang on IPv6 routes.
+            'bindto' => '0:0',
+        ],
         'ssl' => [
             'cafile' => $caFile,
             'verify_peer' => true,
@@ -211,11 +215,17 @@ function upstream_connect(
             'crypto_method' => STREAM_CRYPTO_METHOD_TLS_CLIENT,
         ],
     ]);
+    // Resolve A records only to avoid IPv6 black holes from some PaaS networks.
+    $target = $host;
+    $records = @dns_get_record($host, DNS_A) ?: [];
+    if ($records !== [] && ! empty($records[0]['ip'])) {
+        $target = $records[0]['ip'];
+    }
     $fp = @stream_socket_client(
-        "tcp://{$host}:{$port}",
+        "tcp://{$target}:{$port}",
         $errno,
         $errstr,
-        20,
+        12,
         STREAM_CLIENT_CONNECT,
         $ctx
     );
@@ -533,8 +543,9 @@ function handle_client(
     stream_set_blocking($client, true);
     stream_set_timeout($client, 60);
     try {
-        [$upstream, $upSeq] = upstream_connect($upstreamHost, $upstreamPort, $caFile, $certCn, $user, $pass, $database);
+        // Greet local PDO immediately so connect does not stall during upstream TLS.
         $okSeq = local_handshake_until_auth($client, $user, $pass);
+        [$upstream, $upSeq] = upstream_connect($upstreamHost, $upstreamPort, $caFile, $certCn, $user, $pass, $database);
 
         $okPayload = chr(0x00).chr(0x00).chr(0x00).pack('v', 0x0002).pack('v', 0);
         if (! mysql_write($client, mysql_packet($okPayload, $okSeq))) {
