@@ -219,17 +219,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   _roleChip(
                     role: 'student',
-                    label: 'Student',
+                    label: AppConfig.demoMode ? 'Demo Student' : 'Student',
                     icon: Icons.person,
                   ),
                   _roleChip(
                     role: 'faculty',
-                    label: 'Faculty',
+                    label: AppConfig.demoMode ? 'Demo Faculty' : 'Faculty',
                     icon: Icons.school,
                   ),
                   _roleChip(
                     role: 'admin',
-                    label: 'Admin',
+                    label: AppConfig.demoMode ? 'Demo Admin' : 'Admin',
                     icon: Icons.security,
                   ),
                 ],

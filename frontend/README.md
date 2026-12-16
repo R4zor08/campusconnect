@@ -15,20 +15,23 @@ Override API base URL:
 flutter run --dart-define=BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
-Local demo credential auto-fill on role chips (disabled by default). Pass
-credentials only via dart-defines — they are not hardcoded in the app:
+Local **synthetic** demo auto-fill on role chips (disabled by default). Pass
+credentials only via dart-defines — never hardcode real university accounts:
 
 ```bash
+# Create/refresh Railway accounts first:
+#   php backend/scripts/ensure_synthetic_demo_accounts.php
 flutter run --dart-define=DEMO_MODE=true \
-  --dart-define=DEMO_STUDENT_EMAIL=... \
-  --dart-define=DEMO_STUDENT_PASSWORD=... \
-  --dart-define=DEMO_FACULTY_EMAIL=... \
-  --dart-define=DEMO_FACULTY_PASSWORD=... \
-  --dart-define=DEMO_ADMIN_EMAIL=... \
-  --dart-define=DEMO_ADMIN_PASSWORD=...
+  --dart-define=DEMO_STUDENT_EMAIL=demo.student@campusconnect.test \
+  --dart-define=DEMO_STUDENT_PASSWORD=DemoStudent!2026 \
+  --dart-define=DEMO_FACULTY_EMAIL=demo.faculty@campusconnect.test \
+  --dart-define=DEMO_FACULTY_PASSWORD=DemoFaculty!2026 \
+  --dart-define=DEMO_ADMIN_EMAIL=demo.admin@campusconnect.test \
+  --dart-define=DEMO_ADMIN_PASSWORD=DemoAdmin!2026
 ```
 
-Production / Vercel builds set `DEMO_MODE=false` so Student / Faculty / Admin only select a role (no credential fill).
+Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true`.
+Production / Vercel builds set `DEMO_MODE=false` so chips only select a role (no credential fill).
 
 ## Flutter SDK pin
 
