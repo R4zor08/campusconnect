@@ -231,15 +231,18 @@ flutter build apk --release (same dart-defines)
 → √ Built build\app\outputs\flutter-apk\app-release.apk (53.3MB)
 ```
 
-### 5.3 Live API (pre-push baseline)
+### 5.3 Live API + Auto-Deploy
+
+Pre-push baseline: commit `fab0b47`, `/up` 200, `/health/ready` `database=ok`.
+
+Post-push (`eb80dc5` → `origin/main`):
 
 ```
-GET https://campusconnect-api-wjga.onrender.com/up → 200
-GET /api/v1/health → success, commit fab0b47
+GET /api/v1/health → commit eb80dc5 (Auto-Deploy observed ~08:08 local)
 GET /api/v1/health/ready → database=ok
 ```
 
-Post-push Auto-Deploy must move `commit` beyond `fab0b47` for this batch’s routes/column-aware code. Railway already has `must_change_password` and merged data.
+Railway already held merged business data and `must_change_password` before this deploy.
 
 ### 5.4 Synthetic / disposable tests
 
@@ -254,7 +257,7 @@ Post-push Auto-Deploy must move `commit` beyond `fab0b47` for this batch’s rou
 | Surface | Status | Notes |
 |---------|--------|-------|
 | Railway MySQL | **Live data merged** | Counts verified |
-| Render API | **Auto-Deploy on commit** (`render.yaml`) | Baseline `fab0b47` healthy before this push |
+| Render API | **Auto-Deploy PASS** | Live commit `eb80dc5`; `/health/ready` = ok |
 | Flutter Web / Vercel | Build artifacts OK locally; `vercel_build.sh` pins correct `BASE_URL` | Vercel production redeploy depends on git push / Vercel project wiring |
 | Android APK | Built locally with production `BASE_URL` | Not uploaded to a store in this run |
 
