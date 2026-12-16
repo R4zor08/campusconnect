@@ -100,37 +100,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 'Sign in to your account',
                 style: TextStyle(color: Colors.grey),
               ),
-              if (AppConfig.demoMode) ...[
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1565C0).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF1565C0)),
-                  ),
-                  child: const Column(
-                    children: [
-                      Text(
-                        'Demo Mode',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF1565C0),
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Synthetic accounts only. Tap a role to fill credentials, then press Log In.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Color(0xFF37474F)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               const SizedBox(height: 32),
 
               // General error banner
@@ -236,14 +205,14 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 20),
 
               // Role chips: Demo Mode fills synthetic credentials (no auto-submit).
-              Text(
-                AppConfig.demoMode
-                    ? 'Tap Demo Student / Faculty / Admin to fill — Log In is separate'
-                    : 'Select your role, then enter your credentials',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
+              if (!AppConfig.demoMode) ...[
+                Text(
+                  'Select your role, then enter your credentials',
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+              ],
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,

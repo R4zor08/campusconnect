@@ -30,7 +30,7 @@ flutter run --dart-define=DEMO_MODE=true \
   --dart-define=DEMO_ADMIN_PASSWORD=DemoAdmin!2026
 ```
 
-Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true`, and a **Demo Mode** banner is shown. Tapping a chip fills credentials only — it does not submit login.
+Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true`. Tapping a chip fills credentials only — it does not submit login.
 
 ### Vercel Environment Variables
 

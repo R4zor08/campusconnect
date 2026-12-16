@@ -23,7 +23,13 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Demo Mode'), findsOneWidget);
+      expect(find.text('Demo Mode'), findsNothing);
+      expect(
+        find.text(
+          'Tap Demo Student / Faculty / Admin to fill — Log In is separate',
+        ),
+        findsNothing,
+      );
       expect(find.text('Demo Student'), findsOneWidget);
       expect(find.text('Demo Faculty'), findsOneWidget);
       expect(find.text('Demo Admin'), findsOneWidget);
