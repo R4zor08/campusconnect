@@ -71,7 +71,7 @@ class EventCard extends StatelessWidget {
               children: [
                 const Icon(Icons.calendar_today, size: 14, color: Colors.grey),
                 const SizedBox(width: 4),
-                Text(e.date, style: const TextStyle(fontSize: 12)),
+                Text(_formatEventDate(e.date), style: const TextStyle(fontSize: 12)),
                 const SizedBox(width: 12),
                 const Icon(Icons.location_on, size: 14, color: Colors.grey),
                 const SizedBox(width: 4),
@@ -126,4 +126,17 @@ class EventCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatEventDate(String raw) {
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) {
+    // Already a short date like YYYY-MM-DD
+    return raw.length >= 10 ? raw.substring(0, 10) : raw;
+  }
+  final local = parsed.toLocal();
+  final y = local.year.toString().padLeft(4, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final d = local.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
 }

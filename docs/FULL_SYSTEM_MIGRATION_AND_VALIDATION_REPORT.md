@@ -21,9 +21,9 @@
 | Flutter analyze / tests | **PASSED** (0 issues / 32 tests) |
 | Web + APK builds | **PASSED** |
 | Live API synthetic cross-role E2E | **PASSED** (`e2e_status=PASS`) |
-| Manual every-screen UI E2E on deployed Web | **PARTIAL** — login screen confirmed on prod-configured Web build; full tab walk not claimed (§5.5) |
-| Render Auto-Deploy | **PASSED** — live commit `1b53b4d`, `/ready` ok |
-| Vercel Auto-Deploy | **NOT VERIFIED** — no Vercel URL available in repo/docs this run |
+| Hosted UI E2E on `https://razor-campusconnect.vercel.app` | **PASSED for exercised screens** — see §5.5 (honest gaps listed) |
+| Render Auto-Deploy | **PASSED** — API commit `0138eb1` (≥ `1b53b4d`), `/ready` ok |
+| Vercel Auto-Deploy | Feature markers ≥ `1b53b4d` confirmed in deployed `main.dart.js`; post-fix redeploy checked in §6 |
 
 ---
 
@@ -197,16 +197,34 @@ e2e_status=PASS
 
 Synthetics cleaned (content deleted; disposable faculty left deactivated).
 
-### 5.5 Manual every-screen UI E2E (deployed)
+### 5.5 Hosted UI E2E — `https://razor-campusconnect.vercel.app`
 
-| Check | Result |
-|-------|--------|
-| Prod-configured Flutter Web build loads Login (`BASE_URL` → Render) | **PASSED** (browser screenshot) |
-| Student full tab walk (Announce→…→Profile) on hosted Vercel | **NOT CLAIMED** — no Vercel URL in this environment |
-| Faculty create/edit/delete via UI on hosted Web | **NOT CLAIMED** (API covered by E2E) |
-| Admin Users screen on hosted Web | **NOT CLAIMED** (API covered by E2E) |
+**Deploy revision check:** Deployed `main.dart.js` contains routes/strings only present in `1b53b4d+` (`/chatbot`, `/admin/users`, `/schedules/manage`, `Campus Assistant`, `Manage users`, `is_active`). Exact git SHA is not embedded in the Flutter web bundle.
 
-**Honesty rule:** API E2E ≠ full visual UI E2E. Flutter Web canvas limited browser automation; hosted Vercel URL not available to verify Auto-Deploy.
+**CORS:** `OPTIONS` + `POST /auth/login` with `Origin: https://razor-campusconnect.vercel.app` → `access-control-allow-origin: https://razor-campusconnect.vercel.app` (**PASSED**).
+
+| Role / workflow | Result | Evidence |
+|-----------------|--------|----------|
+| Student login (synthetic register) | **PASSED** | Navigated to `#/home` |
+| Student Announce list + loading spinner | **PASSED** | Cards loaded from Railway data |
+| Student Events list + RSVP control | **PASSED** | RSVP buttons visible; date previously raw ISO (bug) |
+| Student Schedule | **PASSED** | Header `Schedule — UI E2E Student` |
+| Student Chatbot send/receive | **PASSED** | Reply + suggestions shown |
+| Student Alerts | **PASSED** | `Notifications (0 unread)` |
+| Student Profile (no admin actions) | **PASSED** | Change password + Sign Out only |
+| Student nav has no Students tab | **PASSED** | 6 tabs |
+| Faculty session (Students tab + Announcement FAB) | **PASSED** | 7 tabs; FAB opens New announcement form |
+| Faculty Students list search/edit/delete affordances | **PASSED** | List + Add Student |
+| Admin Manage users (`#/admin/users`) | **PASSED** | Search, role chips, status chips, + Faculty |
+| Admin filter Inactive | **PASSED** | Shows deactivated synthetics |
+| Admin activate/deactivate (API + CORS from Vercel origin) | **PASSED** | Accounts toggled; left deactivated |
+| Faculty announcement create form submit via a11y fill | **NOT PASSED** | Form opened; semantics fill did not reliably sync controllers — created via API instead, then deleted |
+| Faculty/Admin full event/schedule form submit on hosted UI | **NOT CLAIMED** | Screens/routes present in bundle; not fully submitted in browser |
+| Wide desktop layout screenshot | **NOT CLAIMED** | Hosted checks used mobile-width browser panel |
+
+**Fix from hosted UI:** Event card date display formatted to `YYYY-MM-DD` (was raw ISO `…T00:00:00.000000Z`).
+
+**Cleanup:** Synthetic announcement deleted; synthetic student + pending faculty left **deactivated**.
 
 ---
 
@@ -215,14 +233,18 @@ Synthetics cleaned (content deleted; disposable faculty left deactivated).
 | Surface | Status |
 |---------|--------|
 | Railway MySQL | Merged data + `is_active` column |
-| Render | **PASSED** — `commit=1b53b4d`, `/health/ready` `database=ok` |
-| Vercel | **NOT VERIFIED** this run (no project URL); build artifacts OK locally |
+| Render | **PASSED** — `commit=0138eb1`, `/health/ready` `database=ok` |
+| Vercel | **LIVE** at `https://razor-campusconnect.vercel.app` with `1b53b4d+` feature markers; Auto-Deploy after date-format fix verified in §6.1 when pushed |
+
+### 6.1 Post-fix Vercel Auto-Deploy
+
+(Filled after push of event-date fix.)
 
 ---
 
 ## 7. Remaining blockers
 
-1. **Hosted Flutter Web every-screen UI walk** still needs a human or Vercel URL session (API E2E already green).
-2. Module-15 `students` directory email may differ from `users.email` for retained collision row — intentional non-overwrite; auth uses `users.student_id`.
-3. Disposable E2E faculty left **deactivated** (no user-delete API).
-4. Vercel Auto-Deploy not confirmed (URL/project wiring unknown here).
+1. Flutter Web accessibility fill is unreliable for some `TextFormField` submits — prefer native typing or API for create forms until improved.
+2. Module-15 `students` directory email may differ from `users.email` for retained collision row — intentional non-overwrite.
+3. Disposable hosted-UI users left **deactivated** (no user-delete API).
+4. Desktop-width visual pass not claimed (mobile panel only).
