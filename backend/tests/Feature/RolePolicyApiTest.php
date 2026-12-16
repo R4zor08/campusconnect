@@ -150,8 +150,8 @@ class RolePolicyApiTest extends TestCase
             'instructor' => 'Prof Test',
             'room' => 'R101',
             'day' => 'Monday',
-            'time_start' => '09:00',
-            'time_end' => '10:30',
+            'time_start' => '09:00:00',
+            'time_end' => '10:30:00',
             'units' => 3,
         ])->assertCreated();
 
@@ -162,8 +162,8 @@ class RolePolicyApiTest extends TestCase
             'instructor' => 'X',
             'room' => 'R1',
             'day' => 'Tuesday',
-            'time_start' => '09:00',
-            'time_end' => '10:00',
+            'time_start' => '09:00:00',
+            'time_end' => '10:00:00',
         ])->assertForbidden();
     }
 

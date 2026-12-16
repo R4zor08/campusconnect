@@ -1,4 +1,6 @@
 // lib/models/schedule.dart
+import '../utils/schedule_time.dart';
+
 class ScheduleData {
   final Map<String, dynamic> student;
   final List<DaySchedule> weeklySchedule;
@@ -128,18 +130,13 @@ class ScheduleEntry {
       "instructor": instructor,
       "room": room,
       "day": day,
-      "time_start": _normalizeTime(timeStart),
-      "time_end": _normalizeTime(timeEnd),
+      "time_start": ScheduleTime.formatApi(timeStart),
+      "time_end": ScheduleTime.formatApi(timeEnd),
       "units": units,
       "section": section,
       "type": type,
       "semester": semester,
       "school_year": schoolYear,
     };
-  }
-
-  static String _normalizeTime(String t) {
-    if (t.length == 5) return "$t:00";
-    return t;
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../models/schedule.dart';
 import '../services/api_service.dart';
+import '../utils/schedule_time.dart';
 
 class ScheduleFormScreen extends StatefulWidget {
   final int userId;
@@ -39,33 +40,66 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
   late final _roomCtrl = TextEditingController(text: widget.entry?.room ?? '');
   late String _day = widget.entry?.day ?? 'Monday';
   late final _startCtrl = TextEditingController(
-    text: _shortTime(widget.entry?.timeStart),
+    text: ScheduleTime.formatDisplay(widget.entry?.timeStart),
   );
-  late final _endCtrl =
-      TextEditingController(text: _shortTime(widget.entry?.timeEnd));
+  late final _endCtrl = TextEditingController(
+    text: ScheduleTime.formatDisplay(widget.entry?.timeEnd),
+  );
   late final _unitsCtrl =
       TextEditingController(text: '${widget.entry?.units ?? 3}');
   late final _sectionCtrl =
       TextEditingController(text: widget.entry?.section ?? 'A');
   late final _typeCtrl =
       TextEditingController(text: widget.entry?.type ?? 'Lecture');
+
   bool _isSaving = false;
   String? _error;
+  final Map<String, String> _fieldErrors = {};
 
   bool get _isEdit => widget.entry != null;
 
-  static String _shortTime(String? t) {
-    if (t == null) return '';
-    if (t.length >= 5) return t.substring(0, 5);
-    return t;
+  Future<void> _pickTime({required bool isStart}) async {
+    final current = ScheduleTime.parse(
+      isStart ? _startCtrl.text : _endCtrl.text,
+    );
+    final initial = TimeOfDay(
+      hour: current?.hour ?? (isStart ? 7 : 9),
+      minute: current?.minute ?? (isStart ? 30 : 0),
+    );
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+
+    final display =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() {
+      if (isStart) {
+        _startCtrl.text = display;
+        _fieldErrors.remove('time_start');
+      } else {
+        _endCtrl.text = display;
+        _fieldErrors.remove('time_end');
+      }
+      _error = null;
+    });
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _isSaving = true;
       _error = null;
+      _fieldErrors.clear();
     });
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
 
     final entry = ScheduleEntry(
       id: widget.entry?.id ?? 0,
@@ -75,8 +109,8 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
       instructor: _instructorCtrl.text.trim(),
       room: _roomCtrl.text.trim(),
       day: _day,
-      timeStart: _startCtrl.text.trim(),
-      timeEnd: _endCtrl.text.trim(),
+      timeStart: ScheduleTime.formatApi(_startCtrl.text),
+      timeEnd: ScheduleTime.formatApi(_endCtrl.text),
       units: int.tryParse(_unitsCtrl.text.trim()) ?? 3,
       section: _sectionCtrl.text.trim(),
       type: _typeCtrl.text.trim(),
@@ -103,15 +137,46 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
       context.pop(true);
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _error = e.response?.data?['message']?.toString() ?? 'Save failed.';
-      });
+      _applyApiErrors(e);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  void _applyApiErrors(DioException e) {
+    final data = e.response?.data;
+    if (data is! Map) {
+      setState(() => _error = 'Save failed.');
+      return;
+    }
+
+    final errors = data['errors'];
+    if (errors is Map) {
+      final mapped = <String, String>{};
+      errors.forEach((key, value) {
+        if (value is List && value.isNotEmpty) {
+          mapped[key.toString()] = value.first.toString();
+        } else if (value != null) {
+          mapped[key.toString()] = value.toString();
+        }
+      });
+      if (mapped.isNotEmpty) {
+        setState(() {
+          _fieldErrors
+            ..clear()
+            ..addAll(mapped);
+          _error = null;
+        });
+        return;
+      }
+    }
+
+    setState(() {
+      _error = data['message']?.toString() ?? 'Save failed.';
+    });
   }
 
   @override
@@ -126,6 +191,14 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
     _sectionCtrl.dispose();
     _typeCtrl.dispose();
     super.dispose();
+  }
+
+  InputDecoration _decoration(String label, {String? fieldKey}) {
+    return InputDecoration(
+      labelText: label,
+      border: const OutlineInputBorder(),
+      errorText: fieldKey == null ? null : _fieldErrors[fieldKey],
+    );
   }
 
   @override
@@ -153,40 +226,28 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _codeCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Subject code',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Subject code', fieldKey: 'subject_code'),
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Subject name',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Subject name', fieldKey: 'subject_name'),
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _instructorCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Instructor',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Instructor', fieldKey: 'instructor'),
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _roomCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Room',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Room', fieldKey: 'room'),
               validator: (v) =>
                   v == null || v.trim().isEmpty ? 'Required' : null,
             ),
@@ -194,10 +255,7 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
             DropdownButtonFormField<String>(
               // ignore: deprecated_member_use
               value: _day,
-              decoration: const InputDecoration(
-                labelText: 'Day',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Day', fieldKey: 'day'),
               items: _days
                   .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                   .toList(),
@@ -209,24 +267,54 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
                 Expanded(
                   child: TextFormField(
                     controller: _startCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Start (HH:MM)',
-                      border: OutlineInputBorder(),
+                    readOnly: true,
+                    onTap: () => _pickTime(isStart: true),
+                    decoration: _decoration(
+                      'Start (HH:mm)',
+                      fieldKey: 'time_start',
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.schedule),
+                        onPressed: () => _pickTime(isStart: true),
+                      ),
                     ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'Required';
+                      if (ScheduleTime.parse(v) == null) {
+                        return 'Use HH:mm';
+                      }
+                      return null;
+                    },
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _endCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'End (HH:MM)',
-                      border: OutlineInputBorder(),
+                    readOnly: true,
+                    onTap: () => _pickTime(isStart: false),
+                    decoration: _decoration(
+                      'End (HH:mm)',
+                      fieldKey: 'time_end',
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.schedule),
+                        onPressed: () => _pickTime(isStart: false),
+                      ),
                     ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return 'Required';
+                      if (ScheduleTime.parse(v) == null) {
+                        return 'Use HH:mm';
+                      }
+                      if (!ScheduleTime.isEndAfterStart(
+                        _startCtrl.text,
+                        v,
+                      )) {
+                        return 'Must be after start';
+                      }
+                      return null;
+                    },
                   ),
                 ),
               ],
@@ -235,26 +323,17 @@ class _ScheduleFormScreenState extends State<ScheduleFormScreen> {
             TextFormField(
               controller: _unitsCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Units',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Units', fieldKey: 'units'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _sectionCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Section',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Section', fieldKey: 'section'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _typeCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Type',
-                border: OutlineInputBorder(),
-              ),
+              decoration: _decoration('Type', fieldKey: 'type'),
             ),
             const SizedBox(height: 24),
             FilledButton(

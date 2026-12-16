@@ -56,6 +56,8 @@ class ScheduleController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->normalizeIncomingTimes($request);
+
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'subject_code' => ['required', 'string', 'max:50'],
@@ -63,8 +65,8 @@ class ScheduleController extends Controller
             'instructor' => ['required', 'string', 'max:255'],
             'room' => ['required', 'string', 'max:100'],
             'day' => ['required', Rule::in(array_keys(self::DAY_ORDER))],
-            'time_start' => ['required', 'date_format:H:i:s,H:i'],
-            'time_end' => ['required', 'date_format:H:i:s,H:i', 'after:time_start'],
+            'time_start' => ['required', 'date_format:H:i:s'],
+            'time_end' => ['required', 'date_format:H:i:s', 'after:time_start'],
             'units' => ['nullable', 'integer', 'min:1', 'max:12'],
             'section' => ['nullable', 'string', 'max:50'],
             'type' => ['nullable', 'string', 'max:50'],
@@ -95,14 +97,16 @@ class ScheduleController extends Controller
             return $this->notFoundResponse('Schedule entry');
         }
 
+        $this->normalizeIncomingTimes($request);
+
         $validated = $request->validate([
             'subject_code' => ['sometimes', 'string', 'max:50'],
             'subject_name' => ['sometimes', 'string', 'max:255'],
             'instructor' => ['sometimes', 'string', 'max:255'],
             'room' => ['sometimes', 'string', 'max:100'],
             'day' => ['sometimes', Rule::in(array_keys(self::DAY_ORDER))],
-            'time_start' => ['sometimes', 'date_format:H:i:s,H:i'],
-            'time_end' => ['sometimes', 'date_format:H:i:s,H:i'],
+            'time_start' => ['sometimes', 'date_format:H:i:s'],
+            'time_end' => ['sometimes', 'date_format:H:i:s', 'after:time_start'],
             'units' => ['sometimes', 'integer', 'min:1', 'max:12'],
             'section' => ['sometimes', 'string', 'max:50'],
             'type' => ['sometimes', 'string', 'max:50'],
@@ -110,6 +114,17 @@ class ScheduleController extends Controller
             'school_year' => ['sometimes', 'string', 'max:20'],
             'user_id' => ['sometimes', 'integer', 'exists:users,id'],
         ]);
+
+        // When only one side is patched, compare against the stored counterpart.
+        if (isset($validated['time_start']) xor isset($validated['time_end'])) {
+            $start = $validated['time_start'] ?? $this->normalizeTimeValue((string) $row->time_start);
+            $end = $validated['time_end'] ?? $this->normalizeTimeValue((string) $row->time_end);
+            if ($end <= $start) {
+                return $this->errorResponse('The time end must be a time after time start.', 422, [
+                    'time_end' => ['The time end must be a time after time start.'],
+                ]);
+            }
+        }
 
         $targetUserId = (int) ($validated['user_id'] ?? $row->user_id);
         if ($denied = $this->authorizeDemoStaffTarget($request->user(), $targetUserId)) {
@@ -170,5 +185,50 @@ class ScheduleController extends Controller
                 'semester' => '1st',
             ],
         ];
+    }
+
+    /**
+     * Accept H:i or H:i:s (with or without leading zeros) and store as H:i:s.
+     */
+    private function normalizeIncomingTimes(Request $request): void
+    {
+        $merge = [];
+        foreach (['time_start', 'time_end'] as $key) {
+            if (! $request->filled($key)) {
+                continue;
+            }
+            $normalized = $this->normalizeTimeValue((string) $request->input($key));
+            if ($normalized !== null) {
+                $merge[$key] = $normalized;
+            }
+        }
+        if ($merge !== []) {
+            $request->merge($merge);
+        }
+    }
+
+    private function normalizeTimeValue(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $raw = trim($raw);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $raw, $m) !== 1) {
+            return null;
+        }
+
+        $hour = (int) $m[1];
+        $minute = (int) $m[2];
+        $second = isset($m[3]) ? (int) $m[3] : 0;
+
+        if ($hour > 23 || $minute > 59 || $second > 59) {
+            return null;
+        }
+
+        return sprintf('%02d:%02d:%02d', $hour, $minute, $second);
     }
 }
