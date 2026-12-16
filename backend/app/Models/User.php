@@ -12,6 +12,10 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    /**
+     * Note: API handlers must never pass request('role') into create/update.
+     * Public register / profile reject role. Admin paths use validated forceFill.
+     */
     protected $fillable = [
         'name',
         'email',
@@ -19,6 +23,7 @@ class User extends Authenticatable
         'student_id',
         'role',
         'profile_photo',
+        'must_change_password',
     ];
 
     protected $hidden = [
@@ -31,6 +36,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
         ];
     }
 

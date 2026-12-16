@@ -31,8 +31,12 @@ class _SplashScreenState extends State<SplashScreen> {
 
     // Token exists → verify it with /me
     try {
-      await AuthService().getMe(); // updates "user_data" cache on success
-      _goTo('/home');
+      final user = await AuthService().getMe(); // updates "user_data" cache on success
+      if (user['must_change_password'] == true) {
+        _goTo('/change-password');
+      } else {
+        _goTo('/home');
+      }
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
         // Token is expired/revoked — clear it and go to login

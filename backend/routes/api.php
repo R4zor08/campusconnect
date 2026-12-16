@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ChatbotController;
@@ -91,6 +92,7 @@ Route::prefix('v1/auth')->middleware('auth:sanctum')->group(function () {
     Route::post('/logout-all', [AuthController::class, 'logoutAll']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/profile', [AuthController::class, 'updateProfile']);
+    Route::post('/change-password', [AuthController::class, 'changePassword']);
 });
 
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
@@ -110,14 +112,19 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('/chatbot', [ChatbotController::class, 'chat']);
     Route::get('/chatbot/history', [ChatbotController::class, 'history']);
 
-    // ── Students CRUD (Module 15) ────────────────────────────────
-    Route::apiResource('students', StudentController::class);
+    // ── Students CRUD: faculty or admin only ─────────────────────
+    Route::middleware(EnsureIsFaculty::class)->group(function () {
+        Route::apiResource('students', StudentController::class);
+    });
 
-    // ── ADMIN ONLY (announcements write) ─────────────────────────
+    // ── ADMIN ONLY ───────────────────────────────────────────────
     Route::middleware(EnsureIsAdmin::class)->group(function () {
         Route::post('/announcements', [AnnouncementController::class, 'store']);
         Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
         Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+        Route::get('/admin/users', [AdminUserController::class, 'index']);
+        Route::post('/admin/faculty', [AdminUserController::class, 'storeFaculty']);
+        Route::patch('/admin/users/{id}', [AdminUserController::class, 'update']);
     });
 
     // ── FACULTY OR ADMIN (events write) ──────────────────────────

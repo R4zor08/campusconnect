@@ -5,6 +5,7 @@ import '../features/students/domain/entities/student.dart';
 import '../features/students/presentation/screens/student_detail_screen.dart';
 import '../features/students/presentation/screens/student_form_screen.dart';
 import '../features/students/presentation/screens/student_list_screen.dart';
+import '../screens/change_password_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/profile_screen.dart';
@@ -22,6 +23,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
       GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
       GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
+      GoRoute(
+        path: '/change-password',
+        builder: (_, __) => const ChangePasswordScreen(),
+      ),
 
       // ── Students CRUD (Module 15) ──
       GoRoute(

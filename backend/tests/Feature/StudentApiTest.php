@@ -15,7 +15,8 @@ class StudentApiTest extends TestCase
     {
         parent::setUp();
 
-        $user = User::factory()->create();
+        // Students CRUD requires faculty or admin.
+        $user = User::factory()->create(['role' => 'faculty']);
         $this->token = $user->createToken('campusconnect-mobile')->plainTextToken;
     }
 

@@ -45,14 +45,18 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await AuthService().login(
+      final user = await AuthService().login(
         _emailController.text.trim(),
         _passwordController.text,
       );
 
-      // 4. Success — navigate to home, clear stack
+      // 4. Success — force password change when required, else home
       if (mounted) {
-        context.go('/home'); // go() replaces the whole stack
+        if (user['must_change_password'] == true) {
+          context.go('/change-password');
+        } else {
+          context.go('/home');
+        }
       }
     } on DioException catch (e) {
       if (mounted) {

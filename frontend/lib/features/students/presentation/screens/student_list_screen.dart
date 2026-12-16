@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../services/auth_service.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/loading_shimmer.dart';
 import '../../domain/entities/student.dart';
@@ -18,11 +19,15 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   Timer? _debounce;
+  bool _isStaff = false;
 
   @override
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    AuthService().isStaff().then((v) {
+      if (mounted) setState(() => _isStaff = v);
+    });
   }
 
   void _onScroll() {
@@ -200,21 +205,27 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                         ),
                         title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text('${s.course} · Year ${s.yearLevel}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Edit',
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () => context.push('/students/${s.id}/edit', extra: s),
-                            ),
-                            IconButton(
-                              tooltip: 'Delete',
-                              icon: const Icon(Icons.delete_outline, color: Colors.red),
-                              onPressed: () => _confirmDelete(ctx, s),
-                            ),
-                          ],
-                        ),
+                        trailing: _isStaff
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => context.push(
+                                      '/students/${s.id}/edit',
+                                      extra: s,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete',
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () => _confirmDelete(ctx, s),
+                                  ),
+                                ],
+                              )
+                            : null,
                         onTap: () => context.push('/students/${s.id}'),
                       );
                     },
@@ -225,12 +236,14 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
           },
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add-student',
-        onPressed: () => context.push('/students/create'),
-        icon: const Icon(Icons.add),
-        label: const Text('Add Student'),
-      ),
+      floatingActionButton: _isStaff
+          ? FloatingActionButton.extended(
+              heroTag: 'add-student',
+              onPressed: () => context.push('/students/create'),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Student'),
+            )
+          : null,
     );
   }
 

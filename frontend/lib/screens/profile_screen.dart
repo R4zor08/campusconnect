@@ -186,7 +186,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: const Text('Change password'),
+                    onTap: () => context.push('/change-password'),
+                  ),
+                  if ((_user!['role'] as String?) == 'admin') ...[
+                    ListTile(
+                      leading: const Icon(Icons.person_add_alt_1_outlined),
+                      title: const Text('Create faculty account'),
+                      onTap: () => _showCreateFacultyDialog(),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   // Logout button
                   SizedBox(
                     width: double.infinity,
@@ -204,6 +217,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
     );
+  }
+
+  Future<void> _showCreateFacultyDialog() async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Create faculty'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Name'),
+            ),
+            TextField(
+              controller: emailCtrl,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final data = await AuthService().createFaculty(
+        name: nameCtrl.text.trim(),
+        email: emailCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      final temp = data['temporary_password'] as String? ?? '';
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Faculty created'),
+          content: Text(
+            temp.isEmpty
+                ? 'Account created. Share credentials securely out-of-band.'
+                : 'Temporary password generated. Copy it now — it will not be shown again.\n\n$temp',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } on DioException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.response?.data?['message'] as String? ?? 'Create faculty failed.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _handleLogout(BuildContext context) async {

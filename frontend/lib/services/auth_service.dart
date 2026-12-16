@@ -133,6 +133,61 @@ class AuthService {
     return json != null ? jsonDecode(json) as Map<String, dynamic> : null;
   }
 
+  Future<String?> getCachedRole() async {
+    final user = await getCachedUser();
+    return user?['role'] as String?;
+  }
+
+  Future<bool> isStaff() async {
+    final role = await getCachedRole();
+    return role == 'admin' || role == 'faculty';
+  }
+
+  Future<bool> isAdmin() async {
+    return (await getCachedRole()) == 'admin';
+  }
+
+  Future<bool> mustChangePassword() async {
+    final user = await getCachedUser();
+    return user?['must_change_password'] == true;
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String password,
+  }) async {
+    final response = await _dio.post(
+      '/auth/change-password',
+      data: {
+        'current_password': currentPassword,
+        'password': password,
+        'password_confirmation': password,
+      },
+    );
+    final data = response.data['data'] as Map<String, dynamic>;
+    final user = data['user'] as Map<String, dynamic>;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_data', jsonEncode(user));
+    return user;
+  }
+
+  Future<Map<String, dynamic>> createFaculty({
+    required String name,
+    required String email,
+    String? temporaryPassword,
+  }) async {
+    final response = await _dio.post(
+      '/admin/faculty',
+      data: {
+        'name': name,
+        'email': email,
+        if (temporaryPassword != null && temporaryPassword.isNotEmpty)
+          'temporary_password': temporaryPassword,
+      },
+    );
+    return response.data['data'] as Map<String, dynamic>;
+  }
+
   // ── HELPERS ──────────────────────────────────────────────────────
   Future<void> _saveAuthData(Map<String, dynamic> data) async {
     final prefs = await SharedPreferences.getInstance();

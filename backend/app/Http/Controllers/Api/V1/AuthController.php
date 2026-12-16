@@ -16,6 +16,15 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
+        // Reject role escalation attempts via modified payloads.
+        if ($request->exists('role')) {
+            return $this->errorResponse(
+                'Role cannot be set during public registration.',
+                422,
+                ['role' => ['Public registration always creates a student account.']]
+            );
+        }
+
         // Step 1: Validate all incoming fields
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -30,14 +39,16 @@ class AuthController extends Controller
             'student_id' => ['nullable', 'string', 'max:20'],
         ]);
 
-        // Step 2: Create the user with a hashed password
-        $user = User::create([
+        // Step 2: Public registration ALWAYS creates a student (role not mass-assignable).
+        $user = new User;
+        $user->fill([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
+            'password' => $validated['password'], // hashed cast
             'student_id' => $validated['student_id'] ?? null,
-            'role' => 'student',
+            'must_change_password' => false,
         ]);
+        $user->forceFill(['role' => 'student'])->save();
 
         // Step 3: Create a Sanctum token for the new user
         $token = $user->createToken('campusconnect-mobile')->plainTextToken;
@@ -123,6 +134,14 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        if ($request->exists('role')) {
+            return $this->errorResponse(
+                'Role cannot be changed via profile update.',
+                422,
+                ['role' => ['Role changes require an authorized admin action.']]
+            );
+        }
+
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
             'student_id' => ['sometimes', 'nullable', 'string', 'max:20'],
@@ -136,6 +155,33 @@ class AuthController extends Controller
         );
     }
 
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $user = $request->user();
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            return $this->errorResponse(
+                'Current password is incorrect.',
+                422,
+                ['current_password' => ['Current password is incorrect.']]
+            );
+        }
+
+        $user->password = $validated['password'];
+        $user->must_change_password = false;
+        $user->save();
+        $user->tokens()->where('id', '!=', $user->currentAccessToken()->id)->delete();
+
+        return $this->successResponse(
+            ['user' => $this->formatUser($user->fresh())],
+            'Password updated successfully.'
+        );
+    }
+
     private function formatUser(User $user): array
     {
         return [
@@ -144,6 +190,7 @@ class AuthController extends Controller
             'email' => $user->email,
             'student_id' => $user->student_id,
             'role' => $user->role,
+            'must_change_password' => (bool) $user->must_change_password,
             'created_at' => $user->created_at?->toDateTimeString(),
             'updated_at' => $user->updated_at?->toDateTimeString(),
         ];
