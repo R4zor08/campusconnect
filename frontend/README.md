@@ -46,6 +46,15 @@ Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true
 
 Build fails if `DEMO_MODE=true` and any demo email is not `@campusconnect.test`. Demo Admin mutations are limited to synthetic accounts/data on the API.
 
+## Android flavors (Demo / Production)
+
+| Flavor | applicationId | DEMO_MODE | Build |
+|--------|---------------|-----------|-------|
+| `demo` | `com.campusconnect.app.demo` | `true` (synthetic `@campusconnect.test`) | `tool/build_android_demo.ps1` |
+| `production` | `com.campusconnect.app` | `false` | `tool/build_android_production.ps1` |
+
+Both target `https://campusconnect-api-wjga.onrender.com/api/v1`. Release signing requires a local `android/key.properties` + `upload-keystore.jks` (gitignored). See `docs/ANDROID_RELEASE_REPORT.md`.
+
 ## Flutter SDK pin
 
 Pinned in `.flutter-version` (currently **3.47.8**). Vercel install/build scripts clone that tag.

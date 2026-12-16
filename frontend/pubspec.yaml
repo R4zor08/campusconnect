@@ -1,7 +1,7 @@
 name: campusconnect_mobile
 description: "CampusConnect Mobile Client - Module 15 CRUD Operations: Flutter, Laravel, MySQL"
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ">=3.0.0 <4.0.0"

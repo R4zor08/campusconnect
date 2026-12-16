@@ -1,0 +1,7 @@
+# Copy to key.properties (gitignored) and fill with your local values.
+# Never commit key.properties, *.jks, or *.keystore.
+
+storePassword=REPLACE_ME
+keyPassword=REPLACE_ME
+keyAlias=campusconnect
+storeFile=upload-keystore.jks

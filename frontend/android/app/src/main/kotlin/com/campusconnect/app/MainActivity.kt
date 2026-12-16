@@ -1,4 +1,4 @@
-package com.example.campusconnect_mobile
+package com.campusconnect.app
 
 import io.flutter.embedding.android.FlutterActivity
 
