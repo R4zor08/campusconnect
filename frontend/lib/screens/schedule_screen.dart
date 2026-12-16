@@ -1,8 +1,10 @@
 // lib/screens/schedule_screen.dart
 import "package:flutter/material.dart";
 import "package:dio/dio.dart";
-import "../services/api_service.dart";
+import "package:go_router/go_router.dart";
 import "../models/schedule.dart";
+import "../services/api_service.dart";
+import "../services/auth_service.dart";
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -17,11 +19,24 @@ class _ScheduleScreenState extends State<ScheduleScreen>
   String? _error;
   ScheduleData? _schedule;
   TabController? _tabController;
+  bool _isStaff = false;
+  int? _manageUserId;
 
   @override
   void initState() {
     super.initState();
-    _loadSchedule();
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final staff = await AuthService().isStaff();
+    final uid = await AuthService().getCachedUserId();
+    if (!mounted) return;
+    setState(() {
+      _isStaff = staff;
+      _manageUserId = staff ? uid : null;
+    });
+    await _loadSchedule();
   }
 
   Future<void> _loadSchedule() async {
@@ -31,7 +46,12 @@ class _ScheduleScreenState extends State<ScheduleScreen>
     });
 
     try {
-      final data = await ApiService().getSchedule();
+      final ScheduleData data;
+      if (_isStaff && _manageUserId != null) {
+        data = await ApiService().getManageSchedule(_manageUserId!);
+      } else {
+        data = await ApiService().getSchedule();
+      }
       if (!mounted) return;
       setState(() {
         _schedule = data;
@@ -64,6 +84,95 @@ class _ScheduleScreenState extends State<ScheduleScreen>
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _pickManageUser() async {
+    final ctrl = TextEditingController(
+      text: _manageUserId?.toString() ?? "",
+    );
+    final id = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("View student schedule"),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: "User ID",
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              final parsed = int.tryParse(ctrl.text.trim());
+              Navigator.pop(ctx, parsed);
+            },
+            child: const Text("Load"),
+          ),
+        ],
+      ),
+    );
+    if (id == null || !mounted) return;
+    setState(() => _manageUserId = id);
+    _loadSchedule();
+  }
+
+  Future<void> _openForm({ScheduleEntry? entry}) async {
+    final uid = _manageUserId ??
+        _schedule?.student["id"] as int? ??
+        await AuthService().getCachedUserId();
+    if (uid == null || !mounted) return;
+    final saved = entry == null
+        ? await context.push<bool>("/schedules/create", extra: uid)
+        : await context.push<bool>(
+            "/schedules/${entry.id}/edit",
+            extra: {"userId": uid, "entry": entry},
+          );
+    if (saved == true) _loadSchedule();
+  }
+
+  Future<void> _deleteEntry(ScheduleEntry entry) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete class"),
+        content: Text('Delete ${entry.subjectCode}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ApiService().deleteScheduleEntry(entry.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Schedule entry deleted.")),
+      );
+      _loadSchedule();
+    } on DioException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.response?.data?["message"]?.toString() ?? "Delete failed.",
+          ),
+        ),
+      );
     }
   }
 
@@ -122,10 +231,19 @@ class _ScheduleScreenState extends State<ScheduleScreen>
 
     final days = _schedule!.weeklySchedule;
     final summary = _schedule!.summary;
+    final studentUserId = _schedule!.student["id"] as int?;
 
     return Scaffold(
       appBar: AppBar(
         title: Text("Schedule — ${_schedule!.student["name"]}"),
+        actions: [
+          if (_isStaff)
+            IconButton(
+              icon: const Icon(Icons.person_search),
+              tooltip: "Manage by user ID",
+              onPressed: _pickManageUser,
+            ),
+        ],
         bottom: days.isNotEmpty && _tabController != null
             ? TabBar(
                 controller: _tabController,
@@ -138,9 +256,17 @@ class _ScheduleScreenState extends State<ScheduleScreen>
               )
             : null,
       ),
+      floatingActionButton: _isStaff && studentUserId != null
+          ? FloatingActionButton(
+              onPressed: () {
+                setState(() => _manageUserId = studentUserId);
+                _openForm();
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: Column(
         children: [
-          // Summary banner
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -154,7 +280,6 @@ class _ScheduleScreenState extends State<ScheduleScreen>
               ),
             ),
           ),
-          // Day class lists
           Expanded(
             child: days.isEmpty || _tabController == null
                 ? const Center(child: Text("No schedule entries."))
@@ -172,6 +297,7 @@ class _ScheduleScreenState extends State<ScheduleScreen>
     if (day.classes.isEmpty) {
       return const Center(child: Text("No classes on this day."));
     }
+    final uid = _schedule?.student["id"] as int? ?? _manageUserId ?? 0;
     return ListView.builder(
       padding: const EdgeInsets.all(8),
       itemCount: day.classes.length,
@@ -179,6 +305,12 @@ class _ScheduleScreenState extends State<ScheduleScreen>
         final c = day.classes[i];
         final code = c["subject_code"]?.toString() ?? "SUBJ";
         final avatarText = code.length >= 2 ? code.substring(0, 2) : code;
+        ScheduleEntry? entry;
+        if (c["id"] is int) {
+          final row = Map<String, dynamic>.from(c);
+          row['day'] ??= day.day;
+          entry = ScheduleEntry.fromClassMap(row, uid);
+        }
         return Card(
           child: ListTile(
             leading: CircleAvatar(
@@ -193,7 +325,20 @@ class _ScheduleScreenState extends State<ScheduleScreen>
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: Text("${c["room"]} · ${c["time_start"]}-${c["time_end"]}"),
-            trailing: Text(c["instructor"]?.toString() ?? ""),
+            trailing: _isStaff && entry != null
+                ? PopupMenuButton<String>(
+                    onSelected: (v) {
+                      final e = entry;
+                      if (e == null) return;
+                      if (v == 'edit') _openForm(entry: e);
+                      if (v == 'delete') _deleteEntry(e);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+                  )
+                : Text(c["instructor"]?.toString() ?? ""),
           ),
         );
       },

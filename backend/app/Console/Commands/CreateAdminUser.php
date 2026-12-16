@@ -45,6 +45,7 @@ class CreateAdminUser extends Command
             'password' => (string) $password, // hashed cast
             'role' => 'admin',
             'must_change_password' => false,
+            'is_active' => true,
         ])->save();
 
         $this->info('Admin created id='.$user->id.' role=admin');

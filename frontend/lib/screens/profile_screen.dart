@@ -194,8 +194,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   if ((_user!['role'] as String?) == 'admin') ...[
                     ListTile(
+                      leading: const Icon(Icons.manage_accounts_outlined),
+                      title: const Text('Manage users'),
+                      onTap: () => context.push('/admin/users'),
+                    ),
+                    ListTile(
                       leading: const Icon(Icons.person_add_alt_1_outlined),
                       title: const Text('Create faculty account'),
+                      subtitle: const Text('Pending approval until activated'),
                       onTap: () => _showCreateFacultyDialog(),
                     ),
                   ],
@@ -262,11 +268,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Faculty created'),
+          title: const Text('Faculty pending approval'),
           content: Text(
             temp.isEmpty
-                ? 'Account created. Share credentials securely out-of-band.'
-                : 'Temporary password generated. Copy it now — it will not be shown again.\n\n$temp',
+                ? 'Faculty account created and is inactive until you activate it under Manage users.'
+                : 'Account created pending approval. Activate from Manage users before they can log in.\n\nTemporary password:\n$temp',
           ),
           actions: [
             TextButton(

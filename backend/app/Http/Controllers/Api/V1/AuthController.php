@@ -47,6 +47,7 @@ class AuthController extends Controller
             'password' => $validated['password'], // hashed cast
             'student_id' => $validated['student_id'] ?? null,
             'must_change_password' => false,
+            'is_active' => true,
         ]);
         $user->forceFill(['role' => 'student'])->save();
 
@@ -81,6 +82,13 @@ class AuthController extends Controller
             return $this->errorResponse(
                 'Invalid credentials. Please check your email and password.',
                 401
+            );
+        }
+
+        if (! $user->is_active) {
+            return $this->errorResponse(
+                'This account is deactivated. Contact an administrator.',
+                403
             );
         }
 
@@ -191,6 +199,7 @@ class AuthController extends Controller
             'student_id' => $user->student_id,
             'role' => $user->role,
             'must_change_password' => (bool) $user->must_change_password,
+            'is_active' => (bool) $user->is_active,
             'created_at' => $user->created_at?->toDateTimeString(),
             'updated_at' => $user->updated_at?->toDateTimeString(),
         ];

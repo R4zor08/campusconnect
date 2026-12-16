@@ -4,18 +4,27 @@ import "../models/event.dart";
 class EventCard extends StatelessWidget {
   final Event event;
   final bool inProgress;
+  final bool hasRsvped;
   final VoidCallback? onRsvp;
+  final VoidCallback? onCancelRsvp;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const EventCard({
     super.key,
     required this.event,
     this.inProgress = false,
+    this.hasRsvped = false,
     this.onRsvp,
+    this.onCancelRsvp,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
     final e = event;
+    final rsvped = hasRsvped || e.hasRsvped;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -24,9 +33,31 @@ class EventCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              e.title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    e.title,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                if (onEdit != null || onDelete != null)
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'edit') onEdit?.call();
+                      if (v == 'delete') onDelete?.call();
+                    },
+                    itemBuilder: (_) => [
+                      if (onEdit != null)
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                      if (onDelete != null)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete'),
+                        ),
+                    ],
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -61,7 +92,18 @@ class EventCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
                 const Spacer(),
-                if (e.isFull)
+                if (rsvped && onCancelRsvp != null)
+                  OutlinedButton(
+                    onPressed: inProgress ? null : onCancelRsvp,
+                    child: inProgress
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text("Cancel RSVP"),
+                  )
+                else if (e.isFull)
                   const Chip(
                     label: Text("Full", style: TextStyle(color: Colors.white, fontSize: 12)),
                     backgroundColor: Colors.redAccent,

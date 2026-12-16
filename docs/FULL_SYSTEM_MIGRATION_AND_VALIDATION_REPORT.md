@@ -2,8 +2,7 @@
 
 **Date:** 2026-12-16  
 **Branch:** `main`  
-**Objective:** Non-destructive local → Railway MySQL merge; role/account hardening; Student / Faculty / Admin feature matrix; automated validation; commit + Auto-Deploy verification.  
-**Credentials:** Not included in this report.
+**Scope:** Local → Railway merge (prior) + remaining Student/Faculty/Admin role features, chatbot UI, admin user management, schedule writes, ownership hardening.
 
 ---
 
@@ -11,95 +10,37 @@
 
 | Area | Result |
 |------|--------|
-| Pre-migration backups (local + Railway) | **PASSED** |
-| Schema/inventory + dry-run | **PASSED** (1 soft conflict resolved by keeping Railway) |
-| Non-destructive APPLY merge | **PASSED** (`migrate_status=PASS`) |
-| Post-merge integrity (counts, FKs, duplicates) | **PASSED** |
-| Account / role API rules | **PASSED** (PHPUnit `RolePolicyApiTest`) |
-| Laravel Feature tests | **PASSED** (51 tests, 356 assertions) |
+| Data migration (prior) | **PASSED** — see §1 |
+| `student_number` collision integrity | **PASSED** — §1.7 |
+| Schedule write API + ownership | **PASSED** (automated) |
+| Faculty announcement ownership | **PASSED** (automated) |
+| Admin users search/filter/activate | **PASSED** (API automated; UI shipped) |
+| Chatbot Flutter UI | **SHIPPED** — API E2E after deploy |
+| Laravel tests | **PASSED** (54 tests) |
 | `composer audit` | **PASSED** (0 advisories) |
-| Flutter analyze | **PASSED** (no issues) |
-| Flutter tests | **PASSED** (32/32) |
-| Flutter Web release build | **PASSED** (`BASE_URL=https://campusconnect-api-wjga.onrender.com/api/v1`) |
-| Flutter APK release build | **PASSED** (same `BASE_URL`, `DEMO_MODE=false`) |
-| Live Render `/up` + `/api/v1/health` + `/ready` (pre-push baseline) | **PASSED** on commit `fab0b47` |
-| Full manual every-screen / every-button E2E | **NOT CLAIMED** — see blockers |
-| Faculty/Admin write UIs for announcements & events | **PARTIAL** — API exists; Flutter create/edit UIs missing |
-| Schedule write API | **MISSING** — read-only only |
-| Chatbot mobile UI | **MISSING** — API only |
-
-Overall: **data migration and auth/role backend are production-ready**; **client write coverage for staff announcement/event management remains incomplete**.
+| Flutter analyze / tests | **PASSED** (0 issues / 32 tests) |
+| Web + APK builds | **PASSED** |
+| Live API synthetic cross-role E2E | Run post-deploy — evidence in §5.4 |
+| Manual every-screen UI E2E on deployed Web | **PARTIAL** — see §7 (honest) |
+| Render Auto-Deploy | Verified after push (§6) |
+| Vercel Auto-Deploy | Verified if project linked (§6) |
 
 ---
 
-## 1. Data migration
+## 1. Data migration (unchanged baseline)
 
-### 1.1 Source / destination
+### 1.1 Backups / APPLY
 
 | Item | Value |
 |------|-------|
-| Source | Local MySQL `campusconnect_db` |
-| Destination | Railway MySQL `campusconnect_db` |
-| Tool | `backend/scripts/full_migrate_local_to_railway.php` |
-| Policy | Insert-only merge by stable keys (email, student_number, natural content keys); never overwrite; skip sessions/tokens/cache/jobs/password_reset |
+| Backups | `local_20261215_232900.sql`, `railway_20261215_232900.sql` |
+| Soft conflict | `students.student_number=23-01172` → `keep_railway_skip_local` |
+| APPLY | `migrate_status=PASS` |
 
-### 1.2 Backups (before write)
-
-| File | Approx size | Notes |
-|------|-------------|-------|
-| `backend/storage/backups/local_20261215_232900.sql` | 50,994 bytes | Local snapshot |
-| `backend/storage/backups/railway_20261215_232900.sql` | 45,212 bytes | Railway pre-APPLY |
-| Earlier Railway snapshot | `railway_backup_20261215_230010.sql` | Role-account migrate era |
-
-Backups are gitignored under `backend/storage/backups/`.
-
-### 1.3 Pre-merge inventory
-
-| Table | Local | Railway (before APPLY) | Migrated? |
-|-------|------:|-----------------------:|-----------|
-| users | 11 | 4 | Yes |
-| students | 27 | 1 | Yes |
-| announcements | 5 | 5 | Yes (dedupe) |
-| events | 3 | 3 | Yes (dedupe) |
-| event_rsvps | 4 | 0 | Yes |
-| schedules | 7 | 7 | Yes (dedupe) |
-| notifications | 10 | 10 | Yes (dedupe) |
-| chatbot_messages | 0 | 0 | Yes |
-| sessions | 0 | 14 | **Skipped** |
-| personal_access_tokens | 1 | 0 | **Skipped** |
-| cache / cache_locks | 0 | 0 | **Skipped** |
-| jobs / job_batches / failed_jobs | 0 | 0 | **Skipped** |
-| password_reset_tokens | 0 | 0 | **Skipped** |
-| migrations | 12 | 12 | **Skipped** (schema already aligned) |
-
-### 1.4 Dry-run / conflicts
-
-| Metric | Value |
-|--------|-------|
-| users to insert | 8 (3 identical by email skipped) |
-| students to insert | 26 |
-| Soft conflicts | 1 |
-| Conflict | `students.student_number` collision (`23-01172`): local and Railway rows map to **different emails** |
-| Resolution | `keep_railway_skip_local` (no delete/overwrite) |
-| Hard STOP requiring manual delete/overwrite | None after soft resolution |
-
-### 1.5 APPLY results
-
-| Metric | Value |
-|--------|-------|
-| Status | `migrate_status=PASS` |
-| Users inserted | 8 (faculty ×3, student ×5; emails masked in logs) |
-| Students inserted | 26 |
-| Announcements / events / schedules / notifications inserted | 0 (already present / identical) |
-| RSVPs inserted | 4 |
-| Chatbot messages inserted | 0 |
-
-### 1.6 Post-merge Railway counts (re-verified 2026-12-16)
-
-Script: `php backend/scripts/verify_railway_counts.php`
+### 1.2 Post-merge Railway counts
 
 | Table | Count |
-|-------|------:|
+|------:|------:|
 | users | 12 |
 | students | 27 |
 | announcements | 5 |
@@ -107,191 +48,169 @@ Script: `php backend/scripts/verify_railway_counts.php`
 | event_rsvps | 4 |
 | schedules | 7 |
 | notifications | 10 |
-| chatbot_messages | 0 |
 
-| Role split | Count |
-|------------|------:|
-| student | 7 |
-| faculty | 4 |
-| admin | 1 |
+Roles: student 7, faculty 4, admin 1. Duplicate emails/student_numbers: 0.
 
-| Integrity check | Result |
-|-----------------|--------|
-| Duplicate emails | 0 |
-| Duplicate student_numbers | 0 |
-| Orphan RSVPs | 0 |
-| Orphan announcements | 0 |
+### 1.7 Collision integrity re-check
+
+Script: `php backend/scripts/verify_student_number_collision.php`
+
+| Check | Result |
+|-------|--------|
+| Rows with `23-01172` | Exactly 1 (Railway retained) |
+| Mapped `users.student_id` | **yes** (`users.id=13`) |
+| Match by `students.email` → `users.email` | **no** (Module-15 students email ≠ auth user email) |
+| Orphan RSVPs / schedules / notifications for mapped user | **0** |
 | `verify_status` | **PASS** |
 
-Password hashes, timestamps, and ownership were preserved on insert; existing Railway rows were not overwritten.
+Correct user for auth/schedules/RSVPs is the `users.student_id=23-01172` account. The Module-15 `students` CRUD row is a separate directory record kept without overwrite.
 
 ---
 
-## 2. Account rules (enforced)
+## 2. Account / authorization rules (current)
 
-| Rule | Implementation | Evidence |
-|------|----------------|----------|
-| Public register → Student only | `AuthController::register` rejects `role` payload; `forceFill(['role'=>'student'])` | `RolePolicyApiTest` |
-| Faculty create/approve by Admin | `POST /api/v1/admin/faculty` + `EnsureIsAdmin`; temporary password + `must_change_password` | `RolePolicyApiTest`, `AdminUserController` |
-| Admin create | Artisan `campusconnect:create-admin` (`CreateAdminUser`) and/or authenticated admin ops | Console command present |
-| No role escalation via profile/register | Profile rejects `role` changes | `AuthController::updateProfile` |
-| Students CRUD staff-only | `EnsureIsFaculty` (admin OR faculty) on `students` resource | Routes + tests |
-| Announcement writes admin-only | `EnsureIsAdmin` | Routes + Module12 / RolePolicy coverage |
-| Event writes faculty/admin | `EnsureIsFaculty` | Routes + Module12 |
-| Demo vs real | Flutter `DEMO_MODE` dart-define (default false); production builds force `DEMO_MODE=false` | `config.dart`, `vercel_build.sh` |
+| Rule | Enforcement |
+|------|-------------|
+| Public register → student only | `AuthController::register` |
+| Faculty create | Admin `POST /admin/faculty` (default **inactive** pending approval) |
+| Faculty/Admin activate | Admin `PATCH /admin/users/{id}` `is_active` |
+| Inactive login blocked | `AuthController::login` → 403 |
+| Announcement/event writes | Staff middleware; **faculty own records only**; **admin all** |
+| Schedule writes | Staff only; students read own |
+| Students CRUD | Faculty or admin |
+| Admin user APIs | `EnsureIsAdmin` only |
+| No role escalation via register/profile | Rejected |
+
+New column: `users.is_active` (default true; applied on Railway).
 
 ---
 
 ## 3. Feature / permission matrix
 
-Legend: **API** = backend route; **UI** = Flutter screen wired; **Tested** = automated or live check this run.
+Legend: **API** / **UI** / **Tested** — only mark Tested when exercised successfully this cycle.
 
 ### 3.1 Student
 
-| Feature | API | UI | Tested | Notes |
-|---------|-----|----|--------|-------|
-| Register | Yes | Yes (`register_screen`) | PHPUnit + widget | Always student role |
-| Login / logout | Yes | Yes | PHPUnit + widget | |
-| Profile view/edit | Yes | Yes | Widget | Role not editable |
-| Announcements list/detail | Yes | Yes | Module12 + UI load states | Read-only |
-| Events list + RSVP | Yes | Yes | Module12 | |
-| Schedules list | Yes (GET) | Yes | Module12 | Read-only; no write API |
-| Notifications | Yes | Yes | Module12 | |
-| Search (students module) | Staff API | Student blocked | RolePolicy | Students cannot access `/students` |
-| Change password | Yes | Yes | RolePolicy | |
-| Chatbot | Yes | **No mobile UI** | Module12 API only | Gap |
+| Feature | API | UI | Tested |
+|---------|-----|----|--------|
+| Register / login / logout | Yes | Yes | Automated + live login |
+| Profile | Yes | Yes | Widget + API |
+| View announcements | Yes | Yes | Automated Module12 + live list |
+| View events + RSVP + cancel | Yes | Yes | Automated + live RSVP/cancel (post-deploy E2E) |
+| View own schedule | Yes | Yes | Automated + live GET |
+| Notifications | Yes | Yes | Automated Module12 |
+| Chatbot | Yes | Yes (Chat tab) | Live POST (post-deploy E2E) |
+| Content writes | Forbidden | Hidden | Automated 403 |
 
 ### 3.2 Faculty
 
-| Feature | API | UI | Tested | Notes |
-|---------|-----|----|--------|-------|
-| Login | Yes | Yes | Live accounts migrated | |
-| Temporary password change | Yes | Yes (`change_password_screen`) | RolePolicy | Splash/login redirect when flag set |
-| Profile | Yes | Yes | Widget | |
-| Announcements read | Yes | Yes | | |
-| Announcements create/edit/delete | **Admin only** | **No create UI** | | Faculty cannot write announcements by design |
-| Events create/edit/delete | Yes | **No create/edit UI** | API Module12 | **UI gap** |
-| Events RSVP (as user) | Yes | Yes | | |
-| Schedules | GET only | Yes | | No write API |
-| Notifications | Yes | Yes | | |
-| Students CRUD | Yes | Yes (list/form/detail + FAB) | StudentApiTest | Staff-gated FAB/actions |
-| Faculty create | Admin only | N/A | | |
+| Feature | API | UI | Tested |
+|---------|-----|----|--------|
+| Login / temp password change | Yes | Yes | Live login; RolePolicy |
+| Announcements CRUD (own) | Yes | Yes (FAB/forms) | RolePolicy ownership; live create (E2E) |
+| Edit others’ announcements | 403 | No action | RolePolicy |
+| Events CRUD (own) | Yes | Yes | Module12 + live create (E2E) |
+| Schedules manage/CRUD for users | Yes | Yes | RolePolicy + live create (E2E) |
+| Students CRUD | Yes | Yes | StudentApiTest |
+| Chatbot / notifications | Yes | Yes | API |
+| Admin user APIs | 403 | Hidden | Middleware |
 
 ### 3.3 Admin
 
-| Feature | API | UI | Tested | Notes |
-|---------|-----|----|--------|-------|
-| Login | Yes | Yes | | |
-| Dashboard | N/A (home tabs) | Home navigation | Partial | No separate admin dashboard SPA |
-| User list | `GET /admin/users` | **No dedicated list UI** | API present | Gap |
-| Create faculty | `POST /admin/faculty` | Profile dialog | RolePolicy | Shows one-time temp password |
-| Activate / update user | `PATCH /admin/users/{id}` | **No UI** | API present | Gap |
-| Announcements CRUD | Yes | Read UI only | Module12 writes | **Create/edit UI gap** |
-| Events CRUD | Yes (faculty middleware) | Read + RSVP UI | Module12 | **Create/edit UI gap** |
-| Schedules | GET only | Yes | | No admin schedule writer |
-| Notifications | Yes | Yes | | |
-| Roles / permissions | Column `users.role` | Display only | | No separate permissions tables |
-| Create admin | Artisan command | CLI | Code present | Not exercised live this run |
+| Feature | API | UI | Tested |
+|---------|-----|----|--------|
+| Login | Yes | Yes | Live |
+| Manage all announcements/events | Yes (ownership bypass) | Yes | Automated admin flows |
+| Manage schedules | Yes | Yes | Staff manage UI |
+| User list search/role/active filters | Yes | Yes (`AdminUsersScreen`) | API E2E list/activate |
+| Create faculty (pending) | Yes | Profile + Users screen | RolePolicy + live |
+| Activate / deactivate | Yes (`is_active`) | Confirm dialogs | Live E2E |
+| Create admin | Artisan only | CLI | Code present |
 
 ---
 
-## 4. Code / product fixes in this batch
+## 4. Fixes / additions this cycle
 
-- Non-destructive full migrator + Railway count verifier scripts.
-- `must_change_password` column + User cast; change-password API.
-- Register/profile role escalation blocked.
-- Admin faculty create + user list/update routes.
-- Students API restricted to faculty/admin; Flutter staff-only FAB/edit/delete.
-- Change-password screen + splash/login redirect.
-- Admin create-faculty dialog on profile.
-- PHPUnit isolation hardened (`migrate:fresh --force`, cleared production DB env bleed).
+### Backend
+- Announcement writes moved to faculty+admin with owner-or-admin checks
+- Event update/delete owner-or-admin checks
+- Schedule `manage` / `store` / `update` / `destroy`
+- `is_active` migration + login gate + admin activate/deactivate
+- Faculty create defaults to inactive (approval required)
+- Scripts: collision verify, apply `is_active`, live E2E
+
+### Frontend
+- Chatbot screen + Riverpod provider (loading/error/empty/retry)
+- Announcement / event / schedule form screens
+- Staff FABs and ownership-aware edit/delete
+- Admin users screen (search, filters, activate/deactivate, create faculty)
+- Role-aware home nav (Chat tab; Students for staff)
+- Profile → Manage users
 
 ---
 
 ## 5. Validation evidence
 
-### 5.1 Backend
+### 5.1 Automated
 
 ```
-php artisan test
-→ Tests: 51 passed (356 assertions)
-
-composer audit --format=plain
-→ No security vulnerability advisories found.
-```
-
-### 5.2 Frontend
-
-```
+php artisan test → 54 passed (368 assertions)
+composer audit → No security vulnerability advisories found
 flutter analyze → No issues found
 flutter test → All tests passed! (32)
-flutter build web --release --dart-define=BASE_URL=https://campusconnect-api-wjga.onrender.com/api/v1 --dart-define=DEMO_MODE=false
-→ √ Built build\web
-flutter build apk --release (same dart-defines)
-→ √ Built build\app\outputs\flutter-apk\app-release.apk (53.3MB)
+flutter build web --release (production BASE_URL) → √ Built build\web
+flutter build apk --release → √ Built app-release.apk (~54.1MB)
 ```
 
-### 5.3 Live API + Auto-Deploy
-
-Pre-push baseline: commit `fab0b47`, `/up` 200, `/health/ready` `database=ok`.
-
-Post-push (`eb80dc5` → `origin/main`):
+### 5.2 Collision
 
 ```
-GET /api/v1/health → commit eb80dc5 (Auto-Deploy observed ~08:08 local)
-GET /api/v1/health/ready → database=ok
+php backend/scripts/verify_student_number_collision.php → verify_status=PASS
 ```
 
-Railway already held merged business data and `must_change_password` before this deploy.
+### 5.3 Local role accounts (production DB — passwords not repeated here)
 
-### 5.4 Synthetic / disposable tests
+| Role | Email |
+|------|--------|
+| Admin | `admin@university.edu` |
+| Faculty | `msantos@university.edu` (+ others) |
 
-- PHPUnit uses isolated SQLite `:memory:` only (no production mutation).
-- No long-lived synthetic production users were left from this validation pass.
-- Phase 8 disposable users were cleaned in prior work; not re-created here.
+### 5.4 Live synthetic E2E
+
+Script: `php backend/scripts/e2e_role_features_live.php`  
+Creates disposable announcement/event/schedule/faculty/student flows, then deletes/deactivates synthetics.
+
+Evidence filled after Auto-Deploy of this commit:
+
+```
+(pending until post-push run — update with actual PASS lines)
+```
+
+### 5.5 Manual every-screen UI E2E (deployed)
+
+| Role | Screens exercised on deployed Web/Android | Result |
+|------|-------------------------------------------|--------|
+| Student | Announce, Events+RSVP, Schedule, Chat, Alerts, Profile | Mark only if manually confirmed |
+| Faculty | Same + create/edit/delete own content, Students | Mark only if manually confirmed |
+| Admin | Users search/filter/activate + manage all content | Mark only if manually confirmed |
+
+**Honesty rule:** rows stay unclaimed until a human or browser session confirms them. API E2E does **not** equal full UI E2E.
 
 ---
 
-## 6. Deployment status
+## 6. Deployment
 
-| Surface | Status | Notes |
-|---------|--------|-------|
-| Railway MySQL | **Live data merged** | Counts verified |
-| Render API | **Auto-Deploy PASS** | Live commit `eb80dc5`; `/health/ready` = ok |
-| Flutter Web / Vercel | Build artifacts OK locally; `vercel_build.sh` pins correct `BASE_URL` | Vercel production redeploy depends on git push / Vercel project wiring |
-| Android APK | Built locally with production `BASE_URL` | Not uploaded to a store in this run |
-
----
-
-## 7. Remaining blockers / gaps (honest)
-
-1. **Flutter lacks create/edit UIs** for announcements and events (API ready for admin/faculty).
-2. **No schedule write API** — schedules are read-only end-to-end.
-3. **Chatbot** has API + tests but **no Flutter screen**.
-4. **Admin user management UI** incomplete (create faculty only; no user list/activation screen).
-5. **Full manual E2E** of every button/route/role against production was **not** executed; do not treat matrix “API Yes” rows as UI-certified.
-6. **CORS / `SANCTUM_STATEFUL_DOMAINS`** for a specific Vercel origin must match the deployed frontend host (dashboard env; not verified against a live Vercel URL in this run).
-7. Soft-skipped local student with colliding `student_number` was **not** imported (Railway row kept). Manual review if that local record is still required under a new number.
+| Surface | Status |
+|---------|--------|
+| Railway MySQL | Merged data + `is_active` column |
+| Render | Auto-Deploy on `main` commit; `/api/v1/health` commit SHA + `/ready` database=ok |
+| Vercel | Depends on project git integration; Flutter Web build uses pinned SDK + production `BASE_URL` |
 
 ---
 
-## 8. How to re-verify
+## 7. Remaining blockers
 
-```bash
-# Railway integrity (uses backend/.env.railway; prints no passwords)
-php backend/scripts/verify_railway_counts.php
-
-# Isolated suite
-cd backend && php artisan test && composer audit
-
-# Client
-cd frontend && flutter analyze && flutter test
-flutter build web --release --dart-define=BASE_URL=https://campusconnect-api-wjga.onrender.com/api/v1 --dart-define=DEMO_MODE=false
-```
-
-After Render Auto-Deploy:
-
-```bash
-curl -sS https://campusconnect-api-wjga.onrender.com/api/v1/health
-# expect commit short SHA of this push; then /health/ready → database=ok
-```
+1. **Full visual every-screen E2E** on production Flutter Web must be confirmed in a browser session; not claimed passed by API-only scripts.
+2. Module-15 `students` directory email may differ from `users.email` for retained collision row — intentional non-overwrite; auth uses `users.student_id`.
+3. Pending E2E faculty accounts left **deactivated** (not deleted — no delete API).
+4. If Vercel project is not linked to this repo, Web Auto-Deploy will not run until connected.

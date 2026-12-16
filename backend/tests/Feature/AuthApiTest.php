@@ -303,7 +303,7 @@ class AuthApiTest extends TestCase
         $response->assertStatus(403)
             ->assertJson([
                 'success' => false,
-                'message' => 'Administrator access required. You do not have permission to perform this action.',
+                'message' => 'Faculty or administrator access required.',
             ]);
     }
 

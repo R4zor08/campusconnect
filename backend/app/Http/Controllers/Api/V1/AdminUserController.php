@@ -18,9 +18,26 @@ class AdminUserController extends Controller
     public function index(Request $request): JsonResponse
     {
         $role = $request->query('role');
+        $search = trim((string) $request->query('search', ''));
+        $active = $request->query('is_active');
+
         $q = User::query()->orderBy('id');
+
         if (is_string($role) && in_array($role, ['student', 'faculty', 'admin'], true)) {
             $q->where('role', $role);
+        }
+
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $q->where(function ($inner) use ($like) {
+                $inner->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('student_id', 'like', $like);
+            });
+        }
+
+        if ($active !== null && $active !== '') {
+            $q->where('is_active', filter_var($active, FILTER_VALIDATE_BOOLEAN));
         }
 
         $users = $q->get()->map(fn (User $u) => $this->formatUser($u));
@@ -30,6 +47,8 @@ class AdminUserController extends Controller
 
     /**
      * Admin-only: create a faculty account with a temporary password.
+     * New faculty start inactive until an admin activates (approves) them,
+     * unless `is_active=true` is explicitly passed.
      */
     public function storeFaculty(Request $request): JsonResponse
     {
@@ -37,9 +56,14 @@ class AdminUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'temporary_password' => ['nullable', 'string', Password::min(8)],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
         $temp = $validated['temporary_password'] ?? Str::password(12);
+        // Default: pending approval (inactive) — admin activates via PATCH.
+        $active = array_key_exists('is_active', $validated)
+            ? (bool) $validated['is_active']
+            : false;
 
         $user = new User;
         $user->forceFill([
@@ -48,21 +72,22 @@ class AdminUserController extends Controller
             'password' => $temp, // hashed cast
             'role' => 'faculty',
             'must_change_password' => true,
+            'is_active' => $active,
         ])->save();
 
         return $this->createdResponse(
             [
                 'user' => $this->formatUser($user->fresh()),
-                // One-time delivery to the creating admin only (not logged).
                 'temporary_password' => $temp,
             ],
-            'Faculty account created. Temporary password must be changed on first login.'
+            $active
+                ? 'Faculty account created and activated. Temporary password must be changed on first login.'
+                : 'Faculty account created pending approval. Activate to allow login.'
         );
     }
 
     /**
-     * Admin-only: activate/deactivate is represented via must_change_password clear + ensure role.
-     * Soft activation: ensure faculty/student accounts remain usable (tokens cleared when locking).
+     * Admin-only: update profile fields, role, activation, and password-change flag.
      */
     public function update(Request $request, int $id): JsonResponse
     {
@@ -72,6 +97,7 @@ class AdminUserController extends Controller
             'name' => ['sometimes', 'string', 'max:255'],
             'role' => ['sometimes', Rule::in(['student', 'faculty', 'admin'])],
             'must_change_password' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
         // Prevent last-admin demotion.
@@ -82,20 +108,43 @@ class AdminUserController extends Controller
             }
         }
 
+        // Prevent deactivating the last active admin.
+        if (array_key_exists('is_active', $validated)
+            && $user->isAdmin()
+            && $user->is_active
+            && ! (bool) $validated['is_active']
+        ) {
+            $activeAdmins = User::query()->where('role', 'admin')->where('is_active', true)->count();
+            if ($activeAdmins <= 1) {
+                return $this->errorResponse('Cannot deactivate the last active admin.', 422);
+            }
+        }
+
         if (isset($validated['name'])) {
             $user->name = $validated['name'];
         }
         if (array_key_exists('must_change_password', $validated)) {
             $user->must_change_password = (bool) $validated['must_change_password'];
         }
+        if (array_key_exists('is_active', $validated)) {
+            $user->is_active = (bool) $validated['is_active'];
+            if (! $user->is_active) {
+                $user->tokens()->delete();
+            }
+        }
         if (isset($validated['role'])) {
             $user->forceFill(['role' => $validated['role']]);
         }
         $user->save();
 
+        $msg = 'User updated.';
+        if (array_key_exists('is_active', $validated)) {
+            $msg = $user->is_active ? 'Account activated.' : 'Account deactivated.';
+        }
+
         return $this->successResponse(
             ['user' => $this->formatUser($user->fresh())],
-            'User updated.'
+            $msg
         );
     }
 
@@ -108,6 +157,7 @@ class AdminUserController extends Controller
             'student_id' => $user->student_id,
             'role' => $user->role,
             'must_change_password' => (bool) $user->must_change_password,
+            'is_active' => (bool) $user->is_active,
             'created_at' => $user->created_at?->toDateTimeString(),
             'updated_at' => $user->updated_at?->toDateTimeString(),
         ];

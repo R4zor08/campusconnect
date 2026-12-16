@@ -81,6 +81,23 @@ class ApiService {
         .toList();
   }
 
+  Future<Announcement> createAnnouncement(Map<String, dynamic> data) async {
+    final response = await _dio.post("/announcements", data: data);
+    return Announcement.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<Announcement> updateAnnouncement(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.put("/announcements/$id", data: data);
+    return Announcement.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteAnnouncement(int id) async {
+    await _dio.delete("/announcements/$id");
+  }
+
   // ── EVENTS ────────────────────────────────────────────────────────
   Future<List<Event>> getEvents({String? category, String? status}) async {
     final params = <String, dynamic>{};
@@ -101,10 +118,75 @@ class ApiService {
     return response.data["data"] as Map<String, dynamic>;
   }
 
+  Future<void> cancelRsvp(int eventId) async {
+    await _dio.delete("/events/$eventId/rsvp");
+  }
+
+  Future<Event> createEvent(Map<String, dynamic> data) async {
+    final response = await _dio.post("/events", data: data);
+    return Event.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<Event> updateEvent(int id, Map<String, dynamic> data) async {
+    final response = await _dio.put("/events/$id", data: data);
+    return Event.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteEvent(int id) async {
+    await _dio.delete("/events/$id");
+  }
+
   // ── SCHEDULE ──────────────────────────────────────────────────────
   Future<ScheduleData> getSchedule() async {
     final response = await _dio.get("/schedules");
     return ScheduleData.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<ScheduleData> getManageSchedule(int userId) async {
+    final response = await _dio.get(
+      "/schedules/manage",
+      queryParameters: {"user_id": userId},
+    );
+    return ScheduleData.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<ScheduleEntry> createScheduleEntry(Map<String, dynamic> data) async {
+    final response = await _dio.post("/schedules", data: data);
+    return ScheduleEntry.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<ScheduleEntry> updateScheduleEntry(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await _dio.put("/schedules/$id", data: data);
+    return ScheduleEntry.fromJson(response.data["data"] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteScheduleEntry(int id) async {
+    await _dio.delete("/schedules/$id");
+  }
+
+  // ── CHATBOT ───────────────────────────────────────────────────────
+  Future<Map<String, dynamic>> sendChatbotMessage({
+    required String message,
+    String? conversationId,
+  }) async {
+    final response = await _dio.post(
+      "/chatbot",
+      data: {
+        "message": message,
+        if (conversationId != null && conversationId.isNotEmpty)
+          "conversation_id": conversationId,
+      },
+    );
+    return response.data["data"] as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> getChatbotHistory() async {
+    final response = await _dio.get("/chatbot/history");
+    final list = response.data["data"] as List;
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   // ── NOTIFICATIONS ─────────────────────────────────────────────────

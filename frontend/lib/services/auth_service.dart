@@ -171,6 +171,56 @@ class AuthService {
     return user;
   }
 
+  Future<List<Map<String, dynamic>>> listUsers({
+    String? role,
+    String? search,
+    bool? isActive,
+  }) async {
+    final params = <String, dynamic>{};
+    if (role != null && role.isNotEmpty) {
+      params['role'] = role;
+    }
+    if (search != null && search.isNotEmpty) {
+      params['search'] = search;
+    }
+    if (isActive != null) {
+      params['is_active'] = isActive ? 'true' : 'false';
+    }
+    final response = await _dio.get('/admin/users', queryParameters: params);
+    final data = response.data['data'] as Map<String, dynamic>;
+    final users = data['users'] as List;
+    return users.map((u) => Map<String, dynamic>.from(u as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> updateUser(
+    int id, {
+    String? name,
+    String? role,
+    bool? mustChangePassword,
+    bool? isActive,
+  }) async {
+    final response = await _dio.patch(
+      '/admin/users/$id',
+      data: {
+        if (name != null) 'name': name,
+        if (role != null) 'role': role,
+        if (mustChangePassword != null)
+          'must_change_password': mustChangePassword,
+        if (isActive != null) 'is_active': isActive,
+      },
+    );
+    final data = response.data['data'] as Map<String, dynamic>;
+    return Map<String, dynamic>.from(data['user'] as Map);
+  }
+
+  Future<int?> getCachedUserId() async {
+    final user = await getCachedUser();
+    final id = user?['id'];
+    if (id is int) return id;
+    if (id is String) return int.tryParse(id);
+    return null;
+  }
+
   Future<Map<String, dynamic>> createFaculty({
     required String name,
     required String email,

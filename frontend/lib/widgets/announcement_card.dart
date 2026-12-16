@@ -4,11 +4,15 @@ import "../models/announcement.dart";
 class AnnouncementCard extends StatelessWidget {
   final Announcement announcement;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const AnnouncementCard({
     super.key,
     required this.announcement,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
@@ -63,9 +67,33 @@ class AnnouncementCard extends StatelessWidget {
             ),
           ],
         ),
-        trailing: Text(
-          dateStr,
-          style: const TextStyle(fontSize: 11, color: Colors.grey),
+        trailing: SizedBox(
+          width: onEdit != null || onDelete != null ? 72 : 48,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                dateStr,
+                style: const TextStyle(fontSize: 11, color: Colors.grey),
+              ),
+              if (onEdit != null || onDelete != null)
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  iconSize: 20,
+                  onSelected: (v) {
+                    if (v == 'edit') onEdit?.call();
+                    if (v == 'delete') onDelete?.call();
+                  },
+                  itemBuilder: (_) => [
+                    if (onEdit != null)
+                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    if (onDelete != null)
+                      const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

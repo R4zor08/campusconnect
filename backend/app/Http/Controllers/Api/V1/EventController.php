@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponseTrait;
+use App\Http\Traits\AuthorizesStaffContent;
 use App\Models\Event;
 use App\Models\EventRsvp;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +13,7 @@ use Illuminate\Http\Request;
 class EventController extends Controller
 {
     use ApiResponseTrait;
+    use AuthorizesStaffContent;
 
     // index() — with Computed Accessors
     public function index(Request $request): JsonResponse
@@ -90,6 +92,10 @@ class EventController extends Controller
             return $this->notFoundResponse('Event');
         }
 
+        if ($denied = $this->authorizeOwnerOrAdmin($request->user(), (int) $event->user_id)) {
+            return $denied;
+        }
+
         $v = $request->validate([
             'title' => ['sometimes', 'string', 'max:255'],
             'description' => ['sometimes', 'string'],
@@ -114,12 +120,16 @@ class EventController extends Controller
     }
 
     // destroy()
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $event = Event::find($id);
 
         if (! $event) {
             return $this->notFoundResponse('Event');
+        }
+
+        if ($denied = $this->authorizeOwnerOrAdmin($request->user(), (int) $event->user_id)) {
+            return $denied;
         }
 
         $title = $event->title;

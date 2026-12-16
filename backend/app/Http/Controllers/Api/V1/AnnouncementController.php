@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponseTrait;
+use App\Http\Traits\AuthorizesStaffContent;
 use App\Models\Announcement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 class AnnouncementController extends Controller
 {
     use ApiResponseTrait;
+    use AuthorizesStaffContent;
 
     public function index(Request $request): JsonResponse
     {
@@ -83,6 +85,10 @@ class AnnouncementController extends Controller
             return $this->notFoundResponse('Announcement');
         }
 
+        if ($denied = $this->authorizeOwnerOrAdmin($request->user(), (int) $announcement->user_id)) {
+            return $denied;
+        }
+
         $validated = $request->validate([
             'title' => ['sometimes', 'string', 'max:255'],
             'body' => ['sometimes', 'string'],
@@ -102,12 +108,16 @@ class AnnouncementController extends Controller
         );
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $announcement = Announcement::find($id);
 
         if (! $announcement) {
             return $this->notFoundResponse('Announcement');
+        }
+
+        if ($denied = $this->authorizeOwnerOrAdmin($request->user(), (int) $announcement->user_id)) {
+            return $denied;
         }
 
         $title = $announcement->title;

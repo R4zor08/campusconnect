@@ -52,10 +52,16 @@ class RolePolicyApiTest extends TestCase
             'email' => $email,
         ])->assertCreated()
             ->assertJsonPath('data.user.role', 'faculty')
-            ->assertJsonPath('data.user.must_change_password', true);
+            ->assertJsonPath('data.user.must_change_password', true)
+            ->assertJsonPath('data.user.is_active', false);
 
         $this->assertNotEmpty($res->json('data.temporary_password'));
-        $this->assertDatabaseHas('users', ['email' => $email, 'role' => 'faculty']);
+        $this->assertDatabaseHas('users', ['email' => $email, 'role' => 'faculty', 'is_active' => false]);
+
+        $facultyId = (int) $res->json('data.user.id');
+        $this->withToken($token)->patchJson("/api/v1/admin/users/{$facultyId}", [
+            'is_active' => true,
+        ])->assertOk()->assertJsonPath('data.user.is_active', true);
     }
 
     public function test_student_cannot_create_faculty(): void
@@ -75,6 +81,7 @@ class RolePolicyApiTest extends TestCase
             'role' => 'faculty',
             'password' => 'TempPass123!',
             'must_change_password' => true,
+            'is_active' => true,
         ]);
         $token = $user->createToken('t')->plainTextToken;
 
@@ -84,5 +91,79 @@ class RolePolicyApiTest extends TestCase
             'password_confirmation' => 'NewPass123!',
         ])->assertOk()
             ->assertJsonPath('data.user.must_change_password', false);
+    }
+
+    public function test_faculty_can_create_own_announcement_but_not_edit_others(): void
+    {
+        $faculty = User::factory()->create(['role' => 'faculty', 'is_active' => true]);
+        $other = User::factory()->create(['role' => 'faculty', 'is_active' => true]);
+        $token = $faculty->createToken('t')->plainTextToken;
+        $otherToken = $other->createToken('t')->plainTextToken;
+
+        $created = $this->withToken($token)->postJson('/api/v1/announcements', [
+            'title' => 'Faculty Note',
+            'body' => 'Body text',
+            'category' => 'Academic',
+            'priority' => 'medium',
+        ])->assertCreated();
+
+        $id = (int) $created->json('data.id');
+        $this->assertSame($faculty->id, (int) $created->json('data.user_id'));
+        $this->assertNotSame($faculty->id, $other->id);
+
+        $this->actingAs($other, 'sanctum')->putJson("/api/v1/announcements/{$id}", [
+            'title' => 'Hijack',
+        ])->assertForbidden();
+
+        $this->actingAs($faculty, 'sanctum')->putJson("/api/v1/announcements/{$id}", [
+            'title' => 'Updated Note',
+        ])->assertOk()->assertJsonPath('data.title', 'Updated Note');
+    }
+
+    public function test_inactive_user_cannot_login(): void
+    {
+        User::factory()->create([
+            'email' => 'inactive_'.uniqid().'@example.com',
+            'password' => 'Password123!',
+            'role' => 'student',
+            'is_active' => false,
+        ]);
+
+        $email = User::query()->where('is_active', false)->latest('id')->value('email');
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $email,
+            'password' => 'Password123!',
+        ])->assertForbidden();
+    }
+
+    public function test_staff_can_create_schedule_entry(): void
+    {
+        $faculty = User::factory()->create(['role' => 'faculty', 'is_active' => true]);
+        $student = User::factory()->create(['role' => 'student', 'is_active' => true]);
+        $token = $faculty->createToken('t')->plainTextToken;
+
+        $this->actingAs($faculty, 'sanctum')->postJson('/api/v1/schedules', [
+            'user_id' => $student->id,
+            'subject_code' => 'CS101',
+            'subject_name' => 'Intro CS',
+            'instructor' => 'Prof Test',
+            'room' => 'R101',
+            'day' => 'Monday',
+            'time_start' => '09:00',
+            'time_end' => '10:30',
+            'units' => 3,
+        ])->assertCreated();
+
+        $this->actingAs($student, 'sanctum')->postJson('/api/v1/schedules', [
+            'user_id' => $student->id,
+            'subject_code' => 'CS102',
+            'subject_name' => 'Nope',
+            'instructor' => 'X',
+            'room' => 'R1',
+            'day' => 'Tuesday',
+            'time_start' => '09:00',
+            'time_end' => '10:00',
+        ])->assertForbidden();
     }
 }

@@ -1,7 +1,9 @@
 import "package:flutter/material.dart";
 import "package:dio/dio.dart";
-import "../services/api_service.dart";
+import "package:go_router/go_router.dart";
 import "../models/event.dart";
+import "../services/api_service.dart";
+import "../services/auth_service.dart";
 import "../widgets/event_card.dart";
 
 class EventsScreen extends StatefulWidget {
@@ -16,11 +18,28 @@ class _EventsScreenState extends State<EventsScreen> {
   String? _error;
   List<Event> _events = [];
   final Set<int> _rsvpInProgress = {};
+  final Set<int> _rsvpedEventIds = {};
+  bool _isStaff = false;
+  bool _isAdmin = false;
+  int? _userId;
 
   @override
   void initState() {
     super.initState();
+    _initRole();
     _loadEvents();
+  }
+
+  Future<void> _initRole() async {
+    final staff = await AuthService().isStaff();
+    final admin = await AuthService().isAdmin();
+    final uid = await AuthService().getCachedUserId();
+    if (!mounted) return;
+    setState(() {
+      _isStaff = staff;
+      _isAdmin = admin;
+      _userId = uid;
+    });
   }
 
   Future<void> _loadEvents() async {
@@ -60,18 +79,30 @@ class _EventsScreenState extends State<EventsScreen> {
     }
   }
 
+  bool _canManage(Event e) {
+    if (_isAdmin) return true;
+    if (!_isStaff || _userId == null) return false;
+    return e.userId == _userId;
+  }
+
+  bool _hasRsvped(Event e) => e.hasRsvped || _rsvpedEventIds.contains(e.id);
+
   Future<void> _rsvp(Event event) async {
     setState(() => _rsvpInProgress.add(event.id));
     try {
       await ApiService().rsvpToEvent(event.id);
       if (!mounted) return;
+      setState(() => _rsvpedEventIds.add(event.id));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("RSVP confirmed for ${event.title}!")),
       );
-      _loadEvents(); // refresh to update rsvp_count
+      _loadEvents();
     } on DioException catch (e) {
       if (!mounted) return;
       final msg = e.response?.data["message"]?.toString() ?? "RSVP failed.";
+      if (e.response?.statusCode == 409) {
+        setState(() => _rsvpedEventIds.add(event.id));
+      }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } catch (e) {
       if (!mounted) return;
@@ -83,6 +114,79 @@ class _EventsScreenState extends State<EventsScreen> {
         setState(() => _rsvpInProgress.remove(event.id));
       }
     }
+  }
+
+  Future<void> _cancelRsvp(Event event) async {
+    setState(() => _rsvpInProgress.add(event.id));
+    try {
+      await ApiService().cancelRsvp(event.id);
+      if (!mounted) return;
+      setState(() => _rsvpedEventIds.remove(event.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("RSVP cancelled for ${event.title}.")),
+      );
+      _loadEvents();
+    } on DioException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.response?.data["message"]?.toString() ?? "Cancel failed.",
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _rsvpInProgress.remove(event.id));
+      }
+    }
+  }
+
+  Future<void> _delete(Event e) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete event"),
+        content: Text('Delete "${e.title}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ApiService().deleteEvent(e.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Event deleted.")),
+      );
+      _loadEvents();
+    } on DioException catch (ex) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ex.response?.data?["message"]?.toString() ?? "Delete failed.",
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _openForm([Event? e]) async {
+    final saved = await context.push<bool>(
+      e == null ? "/events/create" : "/events/${e.id}/edit",
+      extra: e,
+    );
+    if (saved == true) _loadEvents();
   }
 
   @override
@@ -119,6 +223,12 @@ class _EventsScreenState extends State<EventsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text("Events")),
+      floatingActionButton: _isStaff
+          ? FloatingActionButton(
+              onPressed: () => _openForm(),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _loadEvents,
         child: _events.isEmpty
@@ -134,10 +244,16 @@ class _EventsScreenState extends State<EventsScreen> {
                 itemCount: _events.length,
                 itemBuilder: (ctx, i) {
                   final e = _events[i];
+                  final manage = _canManage(e);
+                  final rsvped = _hasRsvped(e);
                   return EventCard(
                     event: e,
+                    hasRsvped: rsvped,
                     inProgress: _rsvpInProgress.contains(e.id),
-                    onRsvp: () => _rsvp(e),
+                    onRsvp: rsvped ? null : () => _rsvp(e),
+                    onCancelRsvp: rsvped ? () => _cancelRsvp(e) : null,
+                    onEdit: manage ? () => _openForm(e) : null,
+                    onDelete: manage ? () => _delete(e) : null,
                   );
                 },
               ),

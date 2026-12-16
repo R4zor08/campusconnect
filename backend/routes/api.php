@@ -117,20 +117,24 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
         Route::apiResource('students', StudentController::class);
     });
 
-    // ── ADMIN ONLY ───────────────────────────────────────────────
+    // ── ADMIN ONLY (user management) ─────────────────────────────
     Route::middleware(EnsureIsAdmin::class)->group(function () {
-        Route::post('/announcements', [AnnouncementController::class, 'store']);
-        Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
-        Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
         Route::get('/admin/users', [AdminUserController::class, 'index']);
         Route::post('/admin/faculty', [AdminUserController::class, 'storeFaculty']);
         Route::patch('/admin/users/{id}', [AdminUserController::class, 'update']);
     });
 
-    // ── FACULTY OR ADMIN (events write) ──────────────────────────
+    // ── FACULTY OR ADMIN (content writes; ownership enforced in controllers) ──
     Route::middleware(EnsureIsFaculty::class)->group(function () {
+        Route::post('/announcements', [AnnouncementController::class, 'store']);
+        Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+        Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
         Route::post('/events', [EventController::class, 'store']);
         Route::put('/events/{id}', [EventController::class, 'update']);
         Route::delete('/events/{id}', [EventController::class, 'destroy']);
+        Route::get('/schedules/manage', [ScheduleController::class, 'manage']);
+        Route::post('/schedules', [ScheduleController::class, 'store']);
+        Route::put('/schedules/{id}', [ScheduleController::class, 'update']);
+        Route::delete('/schedules/{id}', [ScheduleController::class, 'destroy']);
     });
 });
