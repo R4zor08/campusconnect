@@ -21,7 +21,8 @@ function httpJson(string $method, string $url, ?array $body = null, ?string $tok
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => $headers,
-        CURLOPT_TIMEOUT => 60,
+        CURLOPT_TIMEOUT => 120,
+        CURLOPT_CONNECTTIMEOUT => 30,
         CURLOPT_POSTFIELDS => $body === null ? null : json_encode($body),
     ]);
     $raw = curl_exec($ch);

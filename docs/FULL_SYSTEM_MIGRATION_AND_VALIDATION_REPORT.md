@@ -20,10 +20,10 @@
 | `composer audit` | **PASSED** (0 advisories) |
 | Flutter analyze / tests | **PASSED** (0 issues / 32 tests) |
 | Web + APK builds | **PASSED** |
-| Live API synthetic cross-role E2E | Run post-deploy — evidence in §5.4 |
-| Manual every-screen UI E2E on deployed Web | **PARTIAL** — see §7 (honest) |
-| Render Auto-Deploy | Verified after push (§6) |
-| Vercel Auto-Deploy | Verified if project linked (§6) |
+| Live API synthetic cross-role E2E | **PASSED** (`e2e_status=PASS`) |
+| Manual every-screen UI E2E on deployed Web | **PARTIAL** — login screen confirmed on prod-configured Web build; full tab walk not claimed (§5.5) |
+| Render Auto-Deploy | **PASSED** — live commit `1b53b4d`, `/ready` ok |
+| Vercel Auto-Deploy | **NOT VERIFIED** — no Vercel URL available in repo/docs this run |
 
 ---
 
@@ -180,21 +180,33 @@ php backend/scripts/verify_student_number_collision.php → verify_status=PASS
 Script: `php backend/scripts/e2e_role_features_live.php`  
 Creates disposable announcement/event/schedule/faculty/student flows, then deletes/deactivates synthetics.
 
-Evidence filled after Auto-Deploy of this commit:
+Post-deploy run (`1b53b4d`):
 
 ```
-(pending until post-push run — update with actual PASS lines)
+PASS admin_login / faculty_login / student_login
+PASS faculty_create_announcement / student_list_announcements
+PASS faculty_create_event / student_rsvp / student_cancel_rsvp
+PASS faculty_create_schedule / student_view_schedule
+PASS student_chatbot
+PASS admin_create_faculty_pending / pending_faculty_login_blocked
+PASS admin_activate_faculty / activated_faculty_login / admin_deactivate_faculty
+PASS student_announcement_forbidden
+cleanup_pending_faculty_deactivated
+e2e_status=PASS
 ```
+
+Synthetics cleaned (content deleted; disposable faculty left deactivated).
 
 ### 5.5 Manual every-screen UI E2E (deployed)
 
-| Role | Screens exercised on deployed Web/Android | Result |
-|------|-------------------------------------------|--------|
-| Student | Announce, Events+RSVP, Schedule, Chat, Alerts, Profile | Mark only if manually confirmed |
-| Faculty | Same + create/edit/delete own content, Students | Mark only if manually confirmed |
-| Admin | Users search/filter/activate + manage all content | Mark only if manually confirmed |
+| Check | Result |
+|-------|--------|
+| Prod-configured Flutter Web build loads Login (`BASE_URL` → Render) | **PASSED** (browser screenshot) |
+| Student full tab walk (Announce→…→Profile) on hosted Vercel | **NOT CLAIMED** — no Vercel URL in this environment |
+| Faculty create/edit/delete via UI on hosted Web | **NOT CLAIMED** (API covered by E2E) |
+| Admin Users screen on hosted Web | **NOT CLAIMED** (API covered by E2E) |
 
-**Honesty rule:** rows stay unclaimed until a human or browser session confirms them. API E2E does **not** equal full UI E2E.
+**Honesty rule:** API E2E ≠ full visual UI E2E. Flutter Web canvas limited browser automation; hosted Vercel URL not available to verify Auto-Deploy.
 
 ---
 
@@ -203,14 +215,14 @@ Evidence filled after Auto-Deploy of this commit:
 | Surface | Status |
 |---------|--------|
 | Railway MySQL | Merged data + `is_active` column |
-| Render | Auto-Deploy on `main` commit; `/api/v1/health` commit SHA + `/ready` database=ok |
-| Vercel | Depends on project git integration; Flutter Web build uses pinned SDK + production `BASE_URL` |
+| Render | **PASSED** — `commit=1b53b4d`, `/health/ready` `database=ok` |
+| Vercel | **NOT VERIFIED** this run (no project URL); build artifacts OK locally |
 
 ---
 
 ## 7. Remaining blockers
 
-1. **Full visual every-screen E2E** on production Flutter Web must be confirmed in a browser session; not claimed passed by API-only scripts.
+1. **Hosted Flutter Web every-screen UI walk** still needs a human or Vercel URL session (API E2E already green).
 2. Module-15 `students` directory email may differ from `users.email` for retained collision row — intentional non-overwrite; auth uses `users.student_id`.
-3. Pending E2E faculty accounts left **deactivated** (not deleted — no delete API).
-4. If Vercel project is not linked to this repo, Web Auto-Deploy will not run until connected.
+3. Disposable E2E faculty left **deactivated** (no user-delete API).
+4. Vercel Auto-Deploy not confirmed (URL/project wiring unknown here).
