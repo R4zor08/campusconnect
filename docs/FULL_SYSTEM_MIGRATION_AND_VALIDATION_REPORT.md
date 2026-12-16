@@ -234,11 +234,15 @@ Synthetics cleaned (content deleted; disposable faculty left deactivated).
 |---------|--------|
 | Railway MySQL | Merged data + `is_active` column |
 | Render | **PASSED** — `commit=0138eb1`, `/health/ready` `database=ok` |
-| Vercel | **LIVE** at `https://razor-campusconnect.vercel.app` with `1b53b4d+` feature markers; Auto-Deploy after date-format fix verified in §6.1 when pushed |
+| Vercel | **LIVE** at `https://razor-campusconnect.vercel.app` with `1b53b4d+` feature markers; Auto-Deploy after `26862c9` verified in §6.1 |
 
-### 6.1 Post-fix Vercel Auto-Deploy
+### 6.1 Post-fix Vercel Auto-Deploy (`26862c9`)
 
-(Filled after push of event-date fix.)
+| Check | Result |
+|-------|--------|
+| `Last-Modified` advanced | **PASSED** — `00:58:16 GMT` → `01:12:08 GMT` |
+| `main.dart.js` size changed | **PASSED** — `3259082` → `3259275` bytes (date-format fix landed) |
+| Index `ETag` unchanged | Expected — hashed assets update independently |
 
 ---
 
