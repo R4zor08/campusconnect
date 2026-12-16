@@ -30,8 +30,21 @@ flutter run --dart-define=DEMO_MODE=true \
   --dart-define=DEMO_ADMIN_PASSWORD=DemoAdmin!2026
 ```
 
-Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true`.
-Production / Vercel builds set `DEMO_MODE=false` so chips only select a role (no credential fill).
+Chips label as **Demo Student / Demo Faculty / Demo Admin** when `DEMO_MODE=true`, and a **Demo Mode** banner is shown. Tapping a chip fills credentials only — it does not submit login.
+
+### Vercel Environment Variables
+
+`tool/vercel_build.sh` passes these through `--dart-define` (defaults are synthetic `@campusconnect.test` accounts):
+
+| Variable | Default |
+|----------|---------|
+| `DEMO_MODE` | `true` |
+| `DEMO_STUDENT_EMAIL` / `DEMO_STUDENT_PASSWORD` | `demo.student@campusconnect.test` / `DemoStudent!2026` |
+| `DEMO_FACULTY_EMAIL` / `DEMO_FACULTY_PASSWORD` | `demo.faculty@campusconnect.test` / `DemoFaculty!2026` |
+| `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` | `demo.admin@campusconnect.test` / `DemoAdmin!2026` |
+| `BASE_URL` | Render API `/api/v1` |
+
+Build fails if `DEMO_MODE=true` and any demo email is not `@campusconnect.test`. Demo Admin mutations are limited to synthetic accounts/data on the API.
 
 ## Flutter SDK pin
 

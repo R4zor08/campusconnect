@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../config.dart';
 import '../features/admin/presentation/providers/admin_users_provider.dart';
 
 class AdminUsersScreen extends ConsumerStatefulWidget {
@@ -20,6 +21,19 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   }
 
   Future<void> _toggleActive(Map<String, dynamic> user) async {
+    final email = user['email']?.toString() ?? '';
+    if (AppConfig.demoMode && !AppConfig.isSyntheticDemoEmail(email)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Demo Mode: only synthetic @campusconnect.test accounts can be changed.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final id = user['id'] as int;
     final name = user['name']?.toString() ?? 'User';
     final active = user['is_active'] == true;
@@ -72,7 +86,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
   Future<void> _createFaculty() async {
     final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
+    final emailCtrl = TextEditingController(
+      text: AppConfig.demoMode ? 'demo.faculty.new@campusconnect.test' : '',
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -86,7 +102,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ),
             TextField(
               controller: emailCtrl,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: const InputDecoration(
+                labelText: AppConfig.demoMode
+                    ? 'Email (@campusconnect.test only)'
+                    : 'Email',
+              ),
             ),
           ],
         ),
@@ -104,10 +124,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     );
     if (ok != true || !mounted) return;
 
+    final email = emailCtrl.text.trim();
+    if (AppConfig.demoMode && !AppConfig.isSyntheticDemoEmail(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Demo Mode: faculty email must use @campusconnect.test.',
+          ),
+        ),
+      );
+      return;
+    }
+
     try {
       final data = await ref.read(adminUsersProvider.notifier).createFaculty(
             name: nameCtrl.text.trim(),
-            email: emailCtrl.text.trim(),
+            email: email,
           );
       if (!mounted) return;
       final temp = data['temporary_password']?.toString() ?? '';
@@ -147,7 +179,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final activeFilter = ref.watch(adminUserActiveFilterProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage users')),
+      appBar: AppBar(
+        title: const Text(
+          AppConfig.demoMode ? 'Manage users (Demo Mode)' : 'Manage users',
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createFaculty,
         icon: const Icon(Icons.person_add_alt_1),
@@ -155,6 +191,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       ),
       body: Column(
         children: [
+          if (AppConfig.demoMode)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFF1565C0).withValues(alpha: 0.08),
+              padding: const EdgeInsets.all(12),
+              child: const Text(
+                'Demo Mode: activate/deactivate and create only @campusconnect.test accounts.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: TextField(
@@ -284,17 +330,28 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               subtitle: Text(
                 '${u['email']} · ${u['role']}${active ? '' : ' · inactive'}',
               ),
-              trailing: PopupMenuButton<String>(
-                onSelected: (v) {
-                  if (v == 'toggle') _toggleActive(u);
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'toggle',
-                    child: Text(active ? 'Deactivate' : 'Activate'),
-                  ),
-                ],
-              ),
+              trailing: () {
+                final email = u['email']?.toString() ?? '';
+                final canToggle = !AppConfig.demoMode ||
+                    AppConfig.isSyntheticDemoEmail(email);
+                if (!canToggle) {
+                  return const Tooltip(
+                    message: 'Demo Mode: real accounts are read-only',
+                    child: Icon(Icons.lock_outline, size: 20),
+                  );
+                }
+                return PopupMenuButton<String>(
+                  onSelected: (v) {
+                    if (v == 'toggle') _toggleActive(u);
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'toggle',
+                      child: Text(active ? 'Deactivate' : 'Activate'),
+                    ),
+                  ],
+                );
+              }(),
             ),
           );
         },

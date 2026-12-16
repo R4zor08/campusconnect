@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponseTrait;
 use App\Models\User;
+use App\Support\SyntheticDemo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -59,6 +60,16 @@ class AdminUserController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
+        $actor = $request->user();
+        if (SyntheticDemo::isDemoActor($actor)
+            && ! SyntheticDemo::isSyntheticEmail($validated['email'])
+        ) {
+            return $this->errorResponse(
+                'Demo admin may only create synthetic @'.SyntheticDemo::EMAIL_DOMAIN.' faculty accounts.',
+                403
+            );
+        }
+
         $temp = $validated['temporary_password'] ?? Str::password(12);
         // Default: pending approval (inactive) — admin activates via PATCH.
         $active = array_key_exists('is_active', $validated)
@@ -99,6 +110,11 @@ class AdminUserController extends Controller
             'must_change_password' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        $actor = $request->user();
+        if ($denied = SyntheticDemo::denyUnlessSyntheticTarget($actor, $user)) {
+            return $this->errorResponse($denied, 403);
+        }
 
         // Prevent last-admin demotion.
         if (isset($validated['role']) && $user->isAdmin() && $validated['role'] !== 'admin') {

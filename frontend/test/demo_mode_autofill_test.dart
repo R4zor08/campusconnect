@@ -17,23 +17,33 @@ void main() {
   testWidgets(
     'Demo role chips fill synthetic dart-define credentials only',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
       await tester.pumpAndSettle();
 
+      expect(find.text('Demo Mode'), findsOneWidget);
       expect(find.text('Demo Student'), findsOneWidget);
       expect(find.text('Demo Faculty'), findsOneWidget);
       expect(find.text('Demo Admin'), findsOneWidget);
 
-      await tester.tap(find.text('Demo Student'));
-      await tester.pumpAndSettle();
-      expect(find.text('demo.student@campusconnect.test'), findsOneWidget);
+      Future<void> tapRole(String label) async {
+        final chip = find.text(label);
+        await tester.ensureVisible(chip);
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+      }
 
-      await tester.tap(find.text('Demo Faculty'));
-      await tester.pumpAndSettle();
+      await tapRole('Demo Student');
+      expect(find.text('demo.student@campusconnect.test'), findsOneWidget);
+      // Fill only — never auto-submit.
+      expect(find.text('Log In'), findsOneWidget);
+
+      await tapRole('Demo Faculty');
       expect(find.text('demo.faculty@campusconnect.test'), findsOneWidget);
 
-      await tester.tap(find.text('Demo Admin'));
-      await tester.pumpAndSettle();
+      await tapRole('Demo Admin');
       expect(find.text('demo.admin@campusconnect.test'), findsOneWidget);
 
       // Never hardcode university production emails into the UI.

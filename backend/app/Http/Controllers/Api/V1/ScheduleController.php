@@ -44,6 +44,9 @@ class ScheduleController extends Controller
         ]);
 
         $target = User::query()->findOrFail((int) $validated['user_id']);
+        if ($denied = $this->authorizeDemoStaffTarget($request->user(), (int) $target->id)) {
+            return $denied;
+        }
 
         return $this->successResponse(
             $this->buildWeeklyPayload($target),
@@ -68,6 +71,10 @@ class ScheduleController extends Controller
             'semester' => ['nullable', 'string', 'max:20'],
             'school_year' => ['nullable', 'string', 'max:20'],
         ]);
+
+        if ($denied = $this->authorizeDemoStaffTarget($request->user(), (int) $validated['user_id'])) {
+            return $denied;
+        }
 
         $row = Schedule::create([
             ...$validated,
@@ -104,16 +111,25 @@ class ScheduleController extends Controller
             'user_id' => ['sometimes', 'integer', 'exists:users,id'],
         ]);
 
+        $targetUserId = (int) ($validated['user_id'] ?? $row->user_id);
+        if ($denied = $this->authorizeDemoStaffTarget($request->user(), $targetUserId)) {
+            return $denied;
+        }
+
         $row->update($validated);
 
         return $this->successResponse($row->fresh(), 'Schedule entry updated.');
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $row = Schedule::query()->find($id);
         if (! $row) {
             return $this->notFoundResponse('Schedule entry');
+        }
+
+        if ($denied = $this->authorizeDemoStaffTarget($request->user(), (int) $row->user_id)) {
+            return $denied;
         }
 
         $code = $row->subject_code;

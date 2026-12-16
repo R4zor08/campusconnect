@@ -166,4 +166,61 @@ class RolePolicyApiTest extends TestCase
             'time_end' => '10:00',
         ])->assertForbidden();
     }
+
+    public function test_demo_admin_cannot_mutate_real_users(): void
+    {
+        $demoAdmin = User::factory()->create([
+            'role' => 'admin',
+            'email' => 'demo.admin.'.uniqid().'@campusconnect.test',
+        ]);
+        $realUser = User::factory()->create([
+            'role' => 'faculty',
+            'email' => 'real_'.uniqid().'@university.edu',
+            'is_active' => true,
+        ]);
+        $token = $demoAdmin->createToken('t')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/v1/admin/faculty', [
+            'name' => 'Blocked',
+            'email' => 'blocked_'.uniqid().'@university.edu',
+        ])->assertForbidden();
+
+        $this->withToken($token)->patchJson('/api/v1/admin/users/'.$realUser->id, [
+            'is_active' => false,
+        ])->assertForbidden();
+
+        $syntheticEmail = 'demo.faculty.'.uniqid().'@campusconnect.test';
+        $this->withToken($token)->postJson('/api/v1/admin/faculty', [
+            'name' => 'Demo Faculty New',
+            'email' => $syntheticEmail,
+        ])->assertCreated()
+            ->assertJsonPath('data.user.email', $syntheticEmail);
+    }
+
+    public function test_demo_admin_cannot_delete_non_synthetic_announcement(): void
+    {
+        $demoAdmin = User::factory()->create([
+            'role' => 'admin',
+            'email' => 'demo.admin.'.uniqid().'@campusconnect.test',
+        ]);
+        $realFaculty = User::factory()->create([
+            'role' => 'faculty',
+            'email' => 'real_fac_'.uniqid().'@university.edu',
+        ]);
+        $token = $demoAdmin->createToken('t')->plainTextToken;
+
+        $create = $this->actingAs($realFaculty, 'sanctum')->postJson('/api/v1/announcements', [
+            'title' => 'Real Announcement',
+            'body' => 'Protected from demo admin.',
+            'category' => 'Academic',
+            'priority' => 'medium',
+        ]);
+        $create->assertCreated();
+        $id = (int) $create->json('data.id');
+
+        // Clear actingAs from create — Sanctum guard can otherwise keep real faculty.
+        app('auth')->forgetGuards();
+        $this->withToken($token)->deleteJson("/api/v1/announcements/{$id}")
+            ->assertForbidden();
+    }
 }

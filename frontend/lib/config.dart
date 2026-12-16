@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart';
 class AppConfig {
   static const String _envUrl = String.fromEnvironment("BASE_URL");
 
-  /// Local-dev helper only. Disabled by default; enable with
-  /// `--dart-define=DEMO_MODE=true` (never set on Vercel/production builds).
+  /// Demo autofill for synthetic @campusconnect.test accounts.
+  /// Enabled on the Vercel demo via `--dart-define=DEMO_MODE=true`.
   static const bool demoMode = bool.fromEnvironment(
     "DEMO_MODE",
     defaultValue: false,
   );
+
+  static const String syntheticEmailDomain = "campusconnect.test";
 
   // Optional demo credentials (empty unless passed via --dart-define).
   static const String demoStudentEmail =
@@ -25,6 +27,10 @@ class AppConfig {
   static const String demoAdminPassword =
       String.fromEnvironment("DEMO_ADMIN_PASSWORD");
 
+  static bool isSyntheticDemoEmail(String? email) {
+    if (email == null || email.isEmpty) return false;
+    return email.trim().toLowerCase().endsWith('@$syntheticEmailDomain');
+  }
 
   static String get baseUrl {
     if (_envUrl.isNotEmpty) return _envUrl;
@@ -36,4 +42,3 @@ class AppConfig {
     return "http://127.0.0.1:8000/api/v1";
   }
 }
-
