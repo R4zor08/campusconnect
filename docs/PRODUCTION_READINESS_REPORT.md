@@ -3,8 +3,9 @@
 **Date:** 2026-12-16  
 **Hosted frontend:** https://razor-campusconnect.vercel.app  
 **Hosted API:** https://campusconnect-api-wjga.onrender.com  
-**Repo HEAD at report authoring (pre-push):** `22daf47`  
-**Repo HEAD after this readiness push:** see git / health after Auto-Deploy  
+**Readiness push:** `1fe47ef`  
+**Live API commit after Auto-Deploy:** `1fe47ef`  
+
 
 Status legend: **PASS** | **FAIL** | **BLOCKED** (could not complete) | **N/A**
 
@@ -14,7 +15,7 @@ Status legend: **PASS** | **FAIL** | **BLOCKED** (could not complete) | **N/A**
 
 | Check | Status | Evidence |
 |-------|--------|----------|
-| Backend `/api/v1/health` commit live | **PASS** | `commit=0138eb1` (feature code ≥ `1b53b4d`; later commits docs/UI until this push) |
+| Backend `/api/v1/health` commit live | **PASS** | Pre-push `0138eb1`; post Auto-Deploy `1fe47ef` |
 | Backend `/api/v1/health/ready` | **PASS** | `database=ok` via `prod_readiness_checks.php` |
 | Frontend bundle ≥ role-feature set | **PASS** | Live `main.dart.js` contains `/chatbot`, `/admin/users`, `Campus Assistant` |
 | Production bundle does **not** embed university passwords | **PASS** | Grep of live `main.dart.js`: no `admin@2025` / `faculty@2025` |
@@ -133,8 +134,8 @@ Post-cleanup snapshot: users 15 (incl. 3 demo), students 27, announcements 5, ev
 
 | Surface | Status | Evidence |
 |---------|--------|----------|
-| Render | *(post-push)* | Expect health SHA update if backend artifacts change; otherwise may stay `0138eb1` until next API deploy |
-| Vercel | *(post-push)* | Expect rebuild for Demo chip label source + README; confirm chips still non-Demo in production |
+| Render | **PASS** | `/api/v1/health` advanced `0138eb1` → `1fe47ef` within ~1 min of `git push origin main` |
+| Vercel | **PASS** | `Last-Modified` advanced `01:23:42 GMT` → `01:58:37 GMT` with `x-vercel-cache=MISS`; live `main.dart.js` still has `/chatbot` + `/admin/users`, no `Demo Student`, no `admin@2025` |
 
 ---
 
